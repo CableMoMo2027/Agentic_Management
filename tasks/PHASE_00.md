@@ -4,7 +4,7 @@
 
 ## P00-01 — Bootstrap reproducible monorepo
 
-- Status: NOT_STARTED
+- Status: NEEDS_REVIEW
 - Dependencies: None (implementation authorization required)
 - Decisions: 058 037 038 040 041 062
 - Relevant specifications: [SYSTEM_ARCHITECTURE](../docs/architecture/SYSTEM_ARCHITECTURE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [API_CONTRACTS](../docs/architecture/API_CONTRACTS.md), [REPOSITORY_STRUCTURE](../docs/architecture/REPOSITORY_STRUCTURE.md), [AGENT_ARCHITECTURE](../docs/agents/AGENT_ARCHITECTURE.md), [CODING_ADAPTERS](../docs/agents/CODING_ADAPTERS.md), [QUALITY_GATES](../docs/agents/QUALITY_GATES.md), [SANDBOX_POLICY](../docs/security/SANDBOX_POLICY.md), [DEVELOPMENT_GUIDE](../docs/development/DEVELOPMENT_GUIDE.md), [CODING_STANDARDS](../docs/development/CODING_STANDARDS.md), [DEPLOYMENT](../docs/development/DEPLOYMENT.md), [DEPENDENCY_COMPATIBILITY](../docs/specifications/DEPENDENCY_COMPATIBILITY.md)

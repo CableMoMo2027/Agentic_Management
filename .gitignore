@@ -1,0 +1,25 @@
+# Dependencies & caches
+node_modules/
+.turbo/
+.next/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Local env & secrets (never commit)
+.env
+.env.*
+!.env.example
+
+# Python validation cache
+__pycache__/
+*.pyc
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+
+# Local runtime/sandbox artifacts (must stay outside repo)
+.local-data/
+tmp/

@@ -1,0 +1,33 @@
+# PROPOSED Minimal Local Supabase Compose Profile (V2.3 — P00-03 RAM Probe baseline).
+# Disables heavy optional services (studio, analytics/logflare, storage, imgproxy, edge-runtime, postgres-meta, supavisor)
+# to fit the 16 GB reference host idle budget (<= 4 GiB full local).
+# Pin exact image digests in validation/dependency-matrix.csv during P00-03 before production use.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${LOCAL_PG_USER:-postgres}
+      POSTGRES_PASSWORD: ${LOCAL_PG_PASSWORD:?LOCAL_PG_PASSWORD must be set in local .env}
+      POSTGRES_DB: ${LOCAL_PG_DB:-agentic_local}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - max_connections=50
+    ports:
+      - "127.0.0.1:${LOCAL_PG_PORT:-54322}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - local_pg_data:/var/lib/postgresql/data
+
+volumes:
+  local_pg_data:

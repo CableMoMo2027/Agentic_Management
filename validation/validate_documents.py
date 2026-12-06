@@ -18,6 +18,14 @@ import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 
 ROOT = Path(__file__).resolve().parents[1]
+IGNORED_DIRS = {'node_modules', '.git', '.turbo', '.next', 'dist', 'build', 'coverage', '__pycache__'}
+
+
+def iter_repo_files(pattern: str):
+    for p in ROOT.rglob(pattern):
+        if any(part in IGNORED_DIRS for part in p.relative_to(ROOT).parts):
+            continue
+        yield p
 
 
 def read_utf8(p: Path | str) -> str:
@@ -46,7 +54,7 @@ for p in sorted(ROOT.glob('tasks/PHASE_*.md')):
         tasks[k] = re.findall(r'P\d\d-\d\d', re.search(r'^- Dependencies: (.*)$', b, re.M)[1])
         taskids[k] = set(re.search(r'^- Decisions: (.*)$', b, re.M)[1].split())
         check(taskids[k] <= ids, 'unknown decision ' + k)
-        check('Status: NOT_STARTED' in b, 'status ' + k)
+        check(re.search(r'^- Status: (?:NOT_STARTED|IN_PROGRESS|NEEDS_REVIEW|BLOCKED|DONE)$', b, re.M), 'status ' + k)
         check('**Acceptance / required evidence:**' in b and '**Handoff:**' in b, 'missing task evidence ' + k)
 
 check(len(tasks) == 36, f'expected 36 tasks, got {len(tasks)}')
@@ -94,7 +102,7 @@ for k in ids:
 
 # 3. Local markdown file links and heading anchors
 links = 0
-for p in ROOT.rglob('*.md'):
+for p in iter_repo_files('*.md'):
     text = read_utf8(p)
     for m in re.finditer(r'\]\(([^)\s]+)\)', text):
         target = m[1]
@@ -112,9 +120,9 @@ for p in ROOT.rglob('*.md'):
         links += 1
 
 # 4. Parse machine-readable files + zero YAML anchors
-for p in ROOT.rglob('*.json'):
+for p in iter_repo_files('*.json'):
     json.loads(read_utf8(p))
-for p in ROOT.rglob('*.yaml'):
+for p in iter_repo_files('*.yaml'):
     raw_yaml = read_utf8(p)
     check(not re.search(r'[&*]id\d+\b', raw_yaml), f'anonymous YAML anchor/alias found in {p.relative_to(ROOT)}')
     yaml.safe_load(raw_yaml)

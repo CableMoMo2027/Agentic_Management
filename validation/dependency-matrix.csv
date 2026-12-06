@@ -8,5 +8,5 @@ Four CLI adapters,stable compatible,,,,,headless policy,,,NOT_RUN
 LiveKit,stable compatible,,,,,media isolation,,,NOT_RUN
 Docker-gVisor-VM,stable compatible,,,,,isolation and cleanup,,,NOT_RUN
 UI stack,stable compatible,,,,,build and interaction,,,NOT_RUN
-TS-Biome-ESLint-Turbo-Zod,stable compatible,,,,,build and boundaries,,,NOT_RUN
+TS-Biome-ESLint-Turbo-Zod,stable compatible,"typescript@6.0.3; @biomejs/biome@2.6.10; eslint@10.16.0; @typescript-eslint/parser@8.74.0; turbo@2.11.14; zod@4.6.7; @types/node@26.6.11",https://registry.npmjs.org/,2026-12-06,Windows x64 (Node v26.1.0 / Bun 1.4.5),build and boundaries,"bun install --frozen-lockfile; npm run build (6/6); npm run typecheck (9/9); npm run lint; npm run test:boundaries PASS (downgraded TS 7.0.2 -> 6.0.3 for typescript-eslint peer >=4.8.4 <6.1.0)",PENDING_TECH_LEAD_REVIEW,PASS_PENDING_REVIEW
 Test-observability stack,stable compatible,,,,,fixture and redaction,,,NOT_RUN

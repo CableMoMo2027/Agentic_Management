@@ -1,0 +1,30 @@
+{
+  "name": "agentic-management",
+  "private": true,
+  "version": "0.0.1-scaffold",
+  "packageManager": "bun@1.4.5",
+  "engines": {
+    "node": ">=24.0.0 <27.0.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "node ./node_modules/turbo/bin/turbo run build",
+    "typecheck": "node ./node_modules/turbo/bin/turbo run typecheck",
+    "lint:biome": "node ./node_modules/@biomejs/biome/bin/biome check .",
+    "lint:boundaries": "node ./node_modules/eslint/bin/eslint.js apps packages",
+    "lint": "node ./scripts/run-all-lint.mjs",
+    "test:boundaries": "node ./scripts/test-boundary-negative.mjs",
+    "validate:docs": "uv run validation/validate_documents.py"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "26.6.11",
+    "@typescript-eslint/parser": "8.74.0",
+    "eslint": "10.16.0",
+    "turbo": "2.11.14",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@agentic-management/web",
+  "version": "0.0.1-scaffold",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ../../node_modules/typescript/bin/tsc -p tsconfig.json",
+    "typecheck": "node ../../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@agentic-management/contracts": "workspace:*"
+  }
+}
