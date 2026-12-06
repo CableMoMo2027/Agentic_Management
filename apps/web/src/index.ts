@@ -32,8 +32,13 @@ export {
   type LocalWorktreeDiff,
 } from './editor-client.js';
 export {
+  type AccessibleNotification,
+  type InFlightRealtimeEvent,
+  mapWorkspaceShortcut,
+  type PendingApprovalModalState,
   useWorkspaceEditorStore,
   type WorkspaceEditorState,
+  type WorkspaceShellLayout,
   type WorkspaceTaskOption,
 } from './workspace-store.js';
 

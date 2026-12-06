@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 IN_PROGRESS** (`P04-01` DONE at `1cfb9d7`, `P04-02` DONE with independent Tech Lead approval & real `node-pty` + `@xterm/xterm` + approval inbox; next: `P04-03` — 18/36 tasks DONE).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`P04-01..03` all independently Tech Lead `APPROVED`; Next.js 16.5.0 + Monaco + xterm.js + `node-pty` + `SEC-16`/`PERF-09` PASS; 15/15 integration suites PASS; next: `P05-01` 2D Virtual Office).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -8,7 +8,7 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 01 | DONE | `P01-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 4/4 real Postgres 16 suites PASS) |
 | 02 | DONE | `P02-01..04` DONE (`ec41fda`, all 4 independently Tech Lead `APPROVED`; `SB-01..05/07..10`, `SEC-03/06/08/12/15`, `REC-01/02/03/07/10` PASS) |
 | 03 | DONE | `P03-01..04` DONE (`854c7f3`, all 4 independently Tech Lead `APPROVED`; `AC-01/02/03`, `SEC-02/05/07/10/12`, `REC-04/05`, `PERF-08` PASS) |
-| 04 | IN_PROGRESS | `P04-01` (`1cfb9d7`) & `P04-02` DONE (Independent Tech Lead `APPROVED`, Next.js 16.5.0 + Monaco + xterm.js + real `node-pty` + approval inbox; 14/14 integration suites PASS); `P04-03` NOT_STARTED |
+| 04 | DONE | `P04-01..03` DONE (all 3 independently Tech Lead `APPROVED`; Next.js 16.5.0 + Monaco + xterm.js + `node-pty` + `SEC-16`/`PERF-09` PASS; 15/15 integration suites PASS) |
 | 05 | NOT_STARTED | None |
 | 06 | NOT_STARTED | None |
 | 07 | NOT_STARTED | None |
@@ -341,4 +341,21 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `npm run test:governance` -> exit `0` (18/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P04-02` working tree (after resolving BLOCKER-1 server-side `resolvePtyGrant` & `verifyRemoteE2ee` + MINOR-1 xterm `dispose()` cleanup) and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (18/36 tasks DONE). Next task: `P04-03` (Adaptive accessible workspace — final task of Phase 04).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P04-02` working tree (after resolving BLOCKER-1 server-side `resolvePtyGrant` & `verifyRemoteE2ee` + MINOR-1 xterm `dispose()` cleanup) and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (18/36 tasks DONE). Committed on `main` at `04fadbf83b896e64abe9e7a92d4fe1e3dfcabd29`.
+
+## Session 2026-12-07 (20) — P04-03 Adaptive Accessible Workspace & Phase 04 Exit (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P04-03`, branch `main`, base commit `04fadbf83b896e64abe9e7a92d4fe1e3dfcabd29`.
+- Actual scope & Decision IDs: Extended `apps/web/src/workspace-store.ts` with Office/Split/Engineering Focus shell layout (`officeRenderPaused = true` in Engineering Focus per `PERF-09`, `noForcedAvatarMotion = true`), monotonic `workspaceEpoch`, `activeChannels` unsubscribe callback, `ingestRealtimeEvent` dropping stale workspace/epoch events (`SEC-16`), `openApprovalModal`/`validateActiveApprovalModal` rejecting stale workspace approval modals (`SEC-16`), and `mapWorkspaceShortcut` (`Alt+1/2/3`); built `apps/web/src/components/AdaptiveWorkspaceShell.tsx` wired into `apps/web/app/page.tsx` with direct-navigation role cards, keyboard shortcuts, `aria-live="polite"` notifications, responsive mobile CSS (`44px` touch targets), `:focus-visible`, and `prefers-reduced-motion`; verified in `tests/integration/p04-03-adaptive-workspace.integration.test.ts`. Decisions: `029 033 035 036 045 068 003`.
+- Lockfile digest (`bun.lock` SHA-256): `0CCA37F0981EE5723B65D45CD277BA2AB49E0EBBE5B93516A204B05B3A38D901` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm --prefix apps/web run build:next` -> exit `0` (Next.js 16.5.0 Turbopack production build compiled in 327ms, static prerender `/` 0 errors)
+  - `npm run test:integration` -> exit `0` (15/15 suites, 41/41 tests PASS in 51.72s: view switching preserves context + `PERF-09` office pause; `SEC-16` rapid workspace switch flushes cache, unsubscribes channels, drops stale in-flight events, rejects stale approval modal; keyboard shortcut mapping; plus Phase 01–03 & `P04-01..02` regression PASS)
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 90 files 0 warnings + ESLint browser boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `npm run test:governance` -> exit `0` (19/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P04-03` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 Playwright browser E2E note tracked for Phase 05/08; Phase 04 exit confirmed). Status: `DONE` (**Phase 04 DONE**, 19/36 tasks DONE). Next task: `P05-01` (2D Virtual Office world & map).

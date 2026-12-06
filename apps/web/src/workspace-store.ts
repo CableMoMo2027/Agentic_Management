@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import type { LocalFileDocument, LocalTreeEntry, LocalWorktreeDiff } from './editor-client.js';
 
+export type WorkspaceShellLayout = 'office' | 'split' | 'engineering';
+
 export interface WorkspaceTaskOption {
   readonly id: string;
   readonly title: string;
@@ -8,8 +10,36 @@ export interface WorkspaceTaskOption {
   readonly revision: number;
 }
 
+export interface AccessibleNotification {
+  readonly id: string;
+  readonly workspaceId: string;
+  readonly message: string;
+  readonly severity: 'info' | 'warning' | 'error';
+  readonly createdAt: string;
+}
+
+export interface PendingApprovalModalState {
+  readonly approvalId: string;
+  readonly workspaceId: string;
+  readonly workspaceEpoch: number;
+  readonly actionDigest: string;
+  readonly revision: number;
+}
+
+export interface InFlightRealtimeEvent {
+  readonly id: string;
+  readonly workspaceId: string;
+  readonly workspaceEpoch: number;
+  readonly message: string;
+  readonly severity: 'info' | 'warning' | 'error';
+}
+
 export interface WorkspaceEditorState {
   readonly activeWorkspaceId: string | null;
+  readonly workspaceEpoch: number;
+  readonly shellLayout: WorkspaceShellLayout;
+  readonly officeRenderPaused: boolean;
+  readonly noForcedAvatarMotion: true;
   readonly selectedTaskId: string | null;
   readonly tasks: readonly WorkspaceTaskOption[];
   readonly tree: readonly LocalTreeEntry[];
@@ -20,10 +50,15 @@ export interface WorkspaceEditorState {
   readonly diff: LocalWorktreeDiff | null;
   readonly viewMode: 'code' | 'diff' | 'terminal';
   readonly errorMessage: string | null;
+  readonly activeChannels: readonly string[];
+  readonly notifications: readonly AccessibleNotification[];
+  readonly pendingApprovalModal: PendingApprovalModalState | null;
   readonly setWorkspaceContext: (
     workspaceId: string,
     tasks: readonly WorkspaceTaskOption[],
+    onUnsubscribeChannels?: (channels: readonly string[]) => void,
   ) => void;
+  readonly setShellLayout: (layout: WorkspaceShellLayout) => void;
   readonly selectTask: (taskId: string) => void;
   readonly setTree: (tree: readonly LocalTreeEntry[]) => void;
   readonly openDocument: (doc: LocalFileDocument) => void;
@@ -33,14 +68,26 @@ export interface WorkspaceEditorState {
   readonly setDiff: (diff: LocalWorktreeDiff | null) => void;
   readonly setViewMode: (mode: 'code' | 'diff' | 'terminal') => void;
   readonly setError: (message: string | null) => void;
+  readonly registerChannel: (channelId: string) => void;
+  readonly ingestRealtimeEvent: (event: InFlightRealtimeEvent) => boolean;
+  readonly openApprovalModal: (modal: Omit<PendingApprovalModalState, 'workspaceEpoch'>) => void;
+  readonly closeApprovalModal: () => void;
+  readonly validateActiveApprovalModal: (
+    approvalId: string,
+    expectedWorkspaceEpoch: number,
+  ) =>
+    | { readonly valid: true }
+    | { readonly valid: false; readonly reason: 'STALE_WORKSPACE_MODAL' };
   /**
-   * Flushes all workspace-scoped private buffers, file trees, and diffs on workspace switch or sign-out.
+   * Flushes all workspace-scoped private buffers, file trees, diffs, channels, and approval modals
+   * on workspace switch or sign-out (`SEC-16`).
    */
-  readonly resetForWorkspaceSwitch: () => void;
+  readonly resetForWorkspaceSwitch: (
+    onUnsubscribeChannels?: (channels: readonly string[]) => void,
+  ) => void;
 }
 
-const INITIAL_STATE = {
-  activeWorkspaceId: null as string | null,
+const INITIAL_PRIVATE_STATE = {
   selectedTaskId: null as string | null,
   tasks: [] as readonly WorkspaceTaskOption[],
   tree: [] as readonly LocalTreeEntry[],
@@ -51,26 +98,58 @@ const INITIAL_STATE = {
   diff: null as LocalWorktreeDiff | null,
   viewMode: 'code' as 'code' | 'diff' | 'terminal',
   errorMessage: null as string | null,
+  activeChannels: [] as readonly string[],
+  notifications: [] as readonly AccessibleNotification[],
+  pendingApprovalModal: null as PendingApprovalModalState | null,
 };
 
-export const useWorkspaceEditorStore = create<WorkspaceEditorState>((set) => ({
-  ...INITIAL_STATE,
+export function mapWorkspaceShortcut(input: {
+  readonly altKey: boolean;
+  readonly key: string;
+}): WorkspaceShellLayout | null {
+  if (!input.altKey) return null;
+  if (input.key === '1') return 'office';
+  if (input.key === '2') return 'split';
+  if (input.key === '3') return 'engineering';
+  return null;
+}
 
-  setWorkspaceContext: (workspaceId, tasks) =>
+export const useWorkspaceEditorStore = create<WorkspaceEditorState>((set, get) => ({
+  activeWorkspaceId: null,
+  workspaceEpoch: 0,
+  shellLayout: 'engineering',
+  officeRenderPaused: true,
+  noForcedAvatarMotion: true,
+  ...INITIAL_PRIVATE_STATE,
+
+  setWorkspaceContext: (workspaceId, tasks, onUnsubscribeChannels) =>
     set((prev) => {
       if (prev.activeWorkspaceId && prev.activeWorkspaceId !== workspaceId) {
+        if (prev.activeChannels.length > 0 && onUnsubscribeChannels) {
+          onUnsubscribeChannels(prev.activeChannels);
+        }
         return {
-          ...INITIAL_STATE,
+          ...INITIAL_PRIVATE_STATE,
           activeWorkspaceId: workspaceId,
+          workspaceEpoch: prev.workspaceEpoch + 1,
           tasks,
           selectedTaskId: tasks[0]?.id ?? null,
         };
       }
+      const nextEpoch =
+        prev.activeWorkspaceId === null ? prev.workspaceEpoch + 1 : prev.workspaceEpoch;
       return {
         activeWorkspaceId: workspaceId,
+        workspaceEpoch: nextEpoch,
         tasks,
         selectedTaskId: prev.selectedTaskId ?? tasks[0]?.id ?? null,
       };
+    }),
+
+  setShellLayout: (shellLayout) =>
+    set({
+      shellLayout,
+      officeRenderPaused: shellLayout === 'engineering',
     }),
 
   selectTask: (taskId) =>
@@ -121,5 +200,76 @@ export const useWorkspaceEditorStore = create<WorkspaceEditorState>((set) => ({
 
   setError: (errorMessage) => set({ errorMessage }),
 
-  resetForWorkspaceSwitch: () => set({ ...INITIAL_STATE }),
+  registerChannel: (channelId) =>
+    set((prev) => ({
+      activeChannels: prev.activeChannels.includes(channelId)
+        ? prev.activeChannels
+        : [...prev.activeChannels, channelId],
+    })),
+
+  ingestRealtimeEvent: (event) => {
+    const state = get();
+    // SEC-16: Drop stale in-flight realtime events from prior workspaces or epochs
+    if (
+      state.activeWorkspaceId !== event.workspaceId ||
+      state.workspaceEpoch !== event.workspaceEpoch
+    ) {
+      return false;
+    }
+    set((prev) => ({
+      notifications: [
+        ...prev.notifications.slice(-19),
+        {
+          id: event.id,
+          workspaceId: event.workspaceId,
+          message: event.message,
+          severity: event.severity,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    }));
+    return true;
+  },
+
+  openApprovalModal: (modal) =>
+    set((prev) => {
+      if (prev.activeWorkspaceId !== modal.workspaceId) {
+        return prev;
+      }
+      return {
+        pendingApprovalModal: {
+          ...modal,
+          workspaceEpoch: prev.workspaceEpoch,
+        },
+      };
+    }),
+
+  closeApprovalModal: () => set({ pendingApprovalModal: null }),
+
+  validateActiveApprovalModal: (approvalId, expectedWorkspaceEpoch) => {
+    const state = get();
+    const modal = state.pendingApprovalModal;
+    if (
+      !modal ||
+      modal.approvalId !== approvalId ||
+      modal.workspaceId !== state.activeWorkspaceId ||
+      modal.workspaceEpoch !== state.workspaceEpoch ||
+      expectedWorkspaceEpoch !== state.workspaceEpoch
+    ) {
+      return { valid: false, reason: 'STALE_WORKSPACE_MODAL' };
+    }
+    return { valid: true };
+  },
+
+  resetForWorkspaceSwitch: (onUnsubscribeChannels) =>
+    set((prev) => {
+      if (prev.activeChannels.length > 0 && onUnsubscribeChannels) {
+        onUnsubscribeChannels(prev.activeChannels);
+      }
+      return {
+        activeWorkspaceId: null,
+        workspaceEpoch: prev.workspaceEpoch + 1,
+        ...INITIAL_PRIVATE_STATE,
+      };
+    }),
 }));
