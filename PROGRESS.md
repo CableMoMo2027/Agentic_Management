@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`P04-01..03` all independently Tech Lead `APPROVED`; Next.js 16.5.0 + Monaco + xterm.js + `node-pty` + `SEC-16`/`PERF-09` PASS; 15/15 integration suites PASS; next: `P05-01` 2D Virtual Office).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 IN_PROGRESS (`P05-01` DONE — 20/36 tasks DONE)** (`phaser@4.2.1` client-only foundation independently Tech Lead `APPROVED`; 16/16 integration suites / 46/46 tests PASS; next: `P05-02` Real AI office state integration).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -8,8 +8,8 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 01 | DONE | `P01-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 4/4 real Postgres 16 suites PASS) |
 | 02 | DONE | `P02-01..04` DONE (`ec41fda`, all 4 independently Tech Lead `APPROVED`; `SB-01..05/07..10`, `SEC-03/06/08/12/15`, `REC-01/02/03/07/10` PASS) |
 | 03 | DONE | `P03-01..04` DONE (`854c7f3`, all 4 independently Tech Lead `APPROVED`; `AC-01/02/03`, `SEC-02/05/07/10/12`, `REC-04/05`, `PERF-08` PASS) |
-| 04 | DONE | `P04-01..03` DONE (all 3 independently Tech Lead `APPROVED`; Next.js 16.5.0 + Monaco + xterm.js + `node-pty` + `SEC-16`/`PERF-09` PASS; 15/15 integration suites PASS) |
-| 05 | NOT_STARTED | None |
+| 04 | DONE | `P04-01..03` DONE (`2ae999c`, all 3 independently Tech Lead `APPROVED`; Next.js 16.5.0 + Monaco + xterm.js + `node-pty` + `SEC-16`/`PERF-09` PASS) |
+| 05 | IN_PROGRESS | `P05-01` DONE (`phaser@4.2.1` client-only lifecycle, isolated non-authoritative frame store, Project-Original-MIT assets, modular avatars, readable name tags; 16/16 integration suites / 46/46 tests PASS) |
 | 06 | NOT_STARTED | None |
 | 07 | NOT_STARTED | None |
 | 08 | NOT_STARTED | None |
@@ -358,4 +358,22 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `npm run test:governance` -> exit `0` (19/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P04-03` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 Playwright browser E2E note tracked for Phase 05/08; Phase 04 exit confirmed). Status: `DONE` (**Phase 04 DONE**, 19/36 tasks DONE). Next task: `P05-01` (2D Virtual Office world & map).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P04-03` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 Playwright browser E2E note tracked for Phase 05/08; Phase 04 exit confirmed). Status: `DONE` (**Phase 04 DONE**, 19/36 tasks DONE). Committed on `main` at `2ae999c34faf6bb157e3b0ddd7e1850969557062`.
+
+## Session 2026-12-07 (21) — P05-01 Shared Phaser Foundation (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P05-01`, branch `main`, base commit `2ae999c34faf6bb157e3b0ddd7e1850969557062`.
+- Actual scope & Decision IDs: Installed exact-pinned `phaser@4.2.1` in `apps/web` (`trustedDependencies: []`, 0 postinstall scripts); built `apps/web/src/office/asset-manifest.ts` (3 `Project-Original-MIT` procedural asset provenance records with `derivedFromReferenceVideo: false`, 6 modular avatar presets + validator, high-contrast non-color status name tags, `OfficeMapLayout` + spawn/collision/acoustic zone validator), `apps/web/src/office/frame-state.ts` (non-authoritative `OfficeFrameStateStore` completely isolated from React/Zustand state with reduced-motion snapping & paused no-op), `apps/web/src/office/phaser-office-controller.ts` (client-only dynamic `import('phaser')` `browserPhaserAdapter` failing closed during Node SSR + `PhaserOfficeController` enforcing single-loop mount/unmount generation guard & `PERF-09` `sleep()`/`wake()`), and `apps/web/src/components/VirtualOfficeCanvas.tsx` wired into `AdaptiveWorkspaceShell.tsx`; verified in `tests/integration/p05-01-phaser-foundation.integration.test.ts`; recorded `phaser@4.2.1` in `validation/dependency-matrix.csv`. Decisions: `030 031 039 045 062 068`.
+- Lockfile digest (`bun.lock` SHA-256): `654796035C56AE6556A8491A695C8684A43CA2D69912C309AC5CC28B57F93A59`.
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `bun add --cwd apps/web --exact phaser` -> exit `0` (`phaser@4.2.1`, 0 postinstall scripts)
+  - `bun run build` -> exit `0` (7/7 packages)
+  - `bun run --cwd apps/web build:next` -> exit `0` (Next.js 16.5.0 Turbopack compiled in 569ms, static prerender 3/3 in 164ms)
+  - `bun run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 96 files 0 warnings + ESLint browser boundaries passed)
+  - `bun run test` -> exit `0` (6/6 unit tests)
+  - `bun run validate:contracts` -> exit `0`
+  - `bun run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `bun run test:integration` -> exit `0` (16/16 suites, 46/46 tests PASS in 38.80s)
+  - `bun run test:governance` -> exit `0` (20/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P05-01` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 OS `prefers-reduced-motion` auto-init tracked for `P05-02`). Status: `DONE` (20/36 tasks DONE). Next task: `P05-02` (Real AI office state integration).

@@ -1,12 +1,14 @@
 # Phase 05 — AI Management & Pixel Art World
 
-**Status:** NOT_STARTED. Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** IN_PROGRESS (`P05-01` DONE; `P05-02` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P05-01 — Shared Phaser foundation
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P01-01 P00-04
 - Decisions: 030 031 039 045 062 068
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors)
+- Evidence: `apps/web/src/office/{asset-manifest,frame-state,phaser-office-controller}.ts`, `apps/web/src/components/VirtualOfficeCanvas.tsx`, `tests/integration/p05-01-phaser-foundation.integration.test.ts` (16/16 integration suites / 46/46 tests PASS, Next.js 16.5.0 SSR/Turbopack build PASS, `phaser@4.2.1` exact pin, `bun.lock` SHA-256 `654796035C56AE6556A8491A695C8684A43CA2D69912C309AC5CC28B57F93A59`)
 - Relevant specifications: [SYSTEM_ARCHITECTURE](../docs/architecture/SYSTEM_ARCHITECTURE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [DESIGN](../docs/design/DESIGN.md), [DESIGN_SYSTEM](../docs/design/DESIGN_SYSTEM.md), [PIXEL_ART_GUIDELINES](../docs/design/PIXEL_ART_GUIDELINES.md), [VIRTUAL_OFFICE](../docs/design/VIRTUAL_OFFICE.md), [CODING_STANDARDS](../docs/development/CODING_STANDARDS.md), [DEPENDENCY_COMPATIBILITY](../docs/specifications/DEPENDENCY_COMPATIBILITY.md), [PERFORMANCE_BUDGET](../docs/specifications/PERFORMANCE_BUDGET.md)
 
 **Implementation scope:** Client-only Phaser scene lifecycle, licensed placeholder/original tile/sprite conventions, modular avatar/presets and user name tags; separate frame state.

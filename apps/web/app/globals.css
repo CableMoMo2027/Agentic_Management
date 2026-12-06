@@ -322,6 +322,44 @@ body {
   clip: rect(0, 0, 0, 0);
 }
 
+.ew-office-canvas-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.ew-office-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ew-inline-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.ew-phaser-host {
+  width: 100%;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #0b1120;
+  min-height: 240px;
+}
+
+.ew-phaser-host canvas {
+  display: block;
+  image-rendering: pixelated;
+  max-width: 100%;
+  height: auto;
+}
+
 @media (max-width: 768px) {
   .ew-body,
   .ew-layout-split {

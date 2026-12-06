@@ -32,6 +32,43 @@ export {
   type LocalWorktreeDiff,
 } from './editor-client.js';
 export {
+  type AssetProvenanceRecord,
+  AVATAR_PRESETS,
+  AVATAR_STATUS_BADGES,
+  type AvatarAccessory,
+  type AvatarBaseTone,
+  type AvatarClothingStyle,
+  type AvatarHairStyle,
+  type AvatarPreset,
+  type AvatarStatusBadge,
+  type AvatarStatusKind,
+  DEFAULT_OFFICE_MAP_LAYOUT,
+  formatAvatarNameTag,
+  type ModularAvatarConfig,
+  OFFICE_ASSET_MANIFEST,
+  type OfficeMapLayout,
+  type OfficeSpawnPoint,
+  type OfficeZoneKind,
+  type OfficeZoneRect,
+  type ReadableNameTag,
+  type SpriteDirection,
+  validateModularAvatarConfig,
+  validateOfficeMapLayout,
+} from './office/asset-manifest.js';
+export {
+  type OfficeEntityFrameState,
+  OfficeFrameStateStore,
+  type OfficeFrameTelemetry,
+} from './office/frame-state.js';
+export {
+  browserPhaserAdapter,
+  type OfficeControllerMetrics,
+  type PhaserGameHandle,
+  type PhaserMountOptions,
+  PhaserOfficeController,
+  type PhaserRuntimeAdapter,
+} from './office/phaser-office-controller.js';
+export {
   type AccessibleNotification,
   type InFlightRealtimeEvent,
   mapWorkspaceShortcut,

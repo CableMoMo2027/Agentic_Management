@@ -8,6 +8,7 @@ import {
   type WorkspaceTaskOption,
 } from '../workspace-store.js';
 import { EngineeringEditor } from './EngineeringEditor.js';
+import { VirtualOfficeCanvas } from './VirtualOfficeCanvas.js';
 
 export interface WorkspaceOption {
   readonly id: string;
@@ -123,6 +124,11 @@ export function AdaptiveWorkspaceShell({
       <div className={`ew-layout-grid ew-layout-${store.shellLayout}`}>
         {store.shellLayout !== 'engineering' ? (
           <section className="ew-office-pane" aria-label="Virtual Office Direct Navigation">
+            <h2 className="ew-heading">2D Pixel Virtual Office (Phaser)</h2>
+            <VirtualOfficeCanvas
+              paused={store.officeRenderPaused}
+              workspaceId={activeWs?.id ?? null}
+            />
             <h2 className="ew-heading">Office Direct Navigation (No Forced Avatar Motion)</h2>
             <p className="ew-muted">
               Jump directly to any logical role or task without walking an avatar.
