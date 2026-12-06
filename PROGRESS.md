@@ -1,13 +1,13 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 IN_PROGRESS** (`P03-01` DONE at `e1ff28a`, `P03-02` DONE with independent Tech Lead approval & `SEC-07/10` verification; next: `P03-03`).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 IN_PROGRESS** (`P03-01` DONE at `e1ff28a`, `P03-02` DONE at `1d08b8f`, `P03-03` DONE with independent Tech Lead approval & `AC-01/02/03`, `REC-04` verification; next: `P03-04`).
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
 | 01 | DONE | `P01-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 4/4 real Postgres 16 suites PASS) |
 | 02 | DONE | `P02-01..04` DONE (`ec41fda`, all 4 independently Tech Lead `APPROVED`; `SB-01..05/07..10`, `SEC-03/06/08/12/15`, `REC-01/02/03/07/10` PASS) |
-| 03 | IN_PROGRESS | `P03-01` (`e1ff28a`) & `P03-02` DONE (Independent Tech Lead `APPROVED`, `SEC-02/05/07/10`, `REC-05`, `PERF-08` PASS; 10/10 integration suites PASS); `P03-03..04` NOT_STARTED |
+| 03 | IN_PROGRESS | `P03-01` (`e1ff28a`), `P03-02` (`1d08b8f`), `P03-03` DONE (Independent Tech Lead `APPROVED`, `AC-01/02/03`, `REC-04/05`, `SEC-02/05/07/10`, `PERF-08` PASS; 11/11 integration suites PASS); `P03-04` NOT_STARTED |
 | 04 | NOT_STARTED | None |
 | 05 | NOT_STARTED | None |
 | 06 | NOT_STARTED | None |
@@ -275,4 +275,20 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `npm run test:governance` -> exit `0` (14/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P03-02` files and real Postgres 16 evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 delimiter escaping & MINOR-2 column-level update grant tracked for follow-up hardening). Status: `DONE` (14/36 tasks DONE). Next task: `P03-03` (Greenfield and existing project delivery — `REC-04`, `AC-01/02/03`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P03-02` files and real Postgres 16 evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 delimiter escaping & MINOR-2 column-level update grant tracked for follow-up hardening). Status: `DONE` (14/36 tasks DONE). Committed on `main` at `1d08b8fc84383b8622ae86cce238cfa83adfed01`.
+
+## Session 2026-12-07 (16) — P03-03 Greenfield and Existing Project Delivery (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P03-03`, branch `main`, base commit `1d08b8fc84383b8622ae86cce238cfa83adfed01`.
+- Actual scope & Decision IDs: Implemented `apps/runner/src/project-delivery.ts` (`executeBoundedProjectDelivery` orchestrating full strict `draft -> discovery -> planned -> queued -> implementing -> verifying -> in_review -> ready_for_delivery -> completed` workflow with `REC-04` bounded `requestTaskRepair` loop, real retest & independent re-review, clean escalation to `blocked` (`repair_budget_exhausted`) with zero delivery rows on budget exhaustion, and `assertExplicitHumanApprovalForExternalAction` denying implicit `git_push`/`deploy` even in `autopilot` per `AC-03`); verified in `tests/integration/p03-03-project-delivery.integration.test.ts` on real PostgreSQL 16 + Git worktrees + runnable Node HTTP web server artifact. Decisions: `004 019 053 054 056 059 065 069 001`.
+- Lockfile digest (`bun.lock` SHA-256): `3E6AFCF75897AFC10224A986E554486DE0376E28AA771B9937426D7FD5B20026` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm run test:integration` -> exit `0` (11/11 suites, 32/32 tests PASS: `AC-01` greenfield small full-stack web app with runnable HTTP `server.mjs` + `index.html` + passing HTTP `node --test` + distinct Tech Lead approval + human approval + immutable delivery; `AC-02`/`REC-04` existing dirty repo bug-fix with QA fail -> bounded repair `repairCount=1` -> passing retest & unrelated dirty user edits preserved; `REC-04` repair budget exhaustion -> `blocked` with 0 deliveries + `AC-03` implicit `git_push`/`deploy` denied in `autopilot`; plus Phase 01, Phase 02 & `P03-01..02` regression PASS)
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 74 files 0 warnings + ESLint boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `npm run test:governance` -> exit `0` (15/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P03-03` files and real integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 `escalateTaskToBlocked` guard/audit & MINOR-2 DB-backed external approval check tracked for follow-up hardening). Status: `DONE` (15/36 tasks DONE). Next task: `P03-04` (Verify lifecycle invariants and resource admission — final task of Phase 03, unlocks Phase 04 Frontend).

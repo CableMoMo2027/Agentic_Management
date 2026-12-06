@@ -34,7 +34,7 @@
 
 ## P03-03 — Greenfield and existing project delivery
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P03-02
 - Decisions: 004 019 053 054 056 059 065 069 001
 - Relevant specifications: [PRD](../docs/product/PRD.md), [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [USER_STORIES](../docs/product/USER_STORIES.md), [USER_FLOWS](../docs/product/USER_FLOWS.md), [AGENT_ARCHITECTURE](../docs/agents/AGENT_ARCHITECTURE.md), [AGENT_ROLES](../docs/agents/AGENT_ROLES.md), [ORCHESTRATION](../docs/agents/ORCHESTRATION.md), [QUALITY_GATES](../docs/agents/QUALITY_GATES.md), [AI_MANAGEMENT](../docs/design/AI_MANAGEMENT.md), [SECURITY](../docs/security/SECURITY.md), [CODING_STANDARDS](../docs/development/CODING_STANDARDS.md), [TESTING_STRATEGY](../docs/development/TESTING_STRATEGY.md), [ACCEPTANCE_CRITERIA](../docs/development/ACCEPTANCE_CRITERIA.md), [TRANSITION_GUARDS](../docs/specifications/TRANSITION_GUARDS.md), [ERROR_HANDLING](../docs/specifications/ERROR_HANDLING.md)

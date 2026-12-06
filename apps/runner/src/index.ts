@@ -153,6 +153,14 @@ export {
   sanitizeToolOutput,
   type ToolAuthorizationRequest,
 } from './policy-broker.js';
+export {
+  assertExplicitHumanApprovalForExternalAction,
+  type BoundedProjectDeliveryOptions,
+  type BoundedProjectDeliveryResult,
+  executeBoundedProjectDelivery,
+  type IndependentReviewCallbackInput,
+  type IndependentReviewCallbackResult,
+} from './project-delivery.js';
 
 export function describeRunnerRuntime() {
   const env = parseServerEnv(process.env);
