@@ -1,12 +1,12 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 IN_PROGRESS** (`P02-01` DONE at `6986595`, `P02-02` DONE at `ad5dc13`, `P02-03` DONE with independent Tech Lead approval & `SEC-03/12`, `REC-02/03/07` verification; next: `P02-04`).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`P02-01..04` all independently Tech Lead `APPROVED`; 8/8 real Postgres 16 + Docker + Git suites PASS; next: `P03-01`).
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
 | 01 | DONE | `P01-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 4/4 real Postgres 16 suites PASS) |
-| 02 | IN_PROGRESS | `P02-01` (`6986595`), `P02-02` (`ad5dc13`), `P02-03` DONE (Independent Tech Lead `APPROVED`, `SEC-03/12` & `REC-01/02/03/07` PASS); `P02-04` NOT_STARTED |
+| 02 | DONE | `P02-01..04` DONE (all 4 independently Tech Lead `APPROVED`; `SB-01..05/07..10`, `SEC-03/06/08/12/15`, `REC-01/02/03/07/10` PASS; 8/8 integration suites PASS) |
 | 03 | NOT_STARTED | None |
 | 04 | NOT_STARTED | None |
 | 05 | NOT_STARTED | None |
@@ -227,4 +227,20 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `npm run test:governance` -> exit `0` (11/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P02-03` working tree (after fixing BLOCKER-1 terminal-state guards on `transitionTaskToImplementing`/`requestTaskCancellation` + MINOR-1 dead rolled-back update) and issued `VERDICT: APPROVED`. Status: `DONE` (11/36 tasks DONE). Next task: `P02-04` (Fault injection for local execution — `REC-01/02/03/07/10`, `SB-07`, plus `P02-01` MINOR-1/2 hardening).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P02-03` working tree (after fixing BLOCKER-1 terminal-state guards on `transitionTaskToImplementing`/`requestTaskCancellation` + MINOR-1 dead rolled-back update) and issued `VERDICT: APPROVED`. Status: `DONE` (11/36 tasks DONE). Committed on `main` at `33977a6f1e710b9e10f5afb407706b8663ce16b7`.
+
+## Session 2026-12-07 (13) — P02-04 Fault Injection for Local Execution & Phase 02 Exit (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P02-04`, branch `main`, base commit `33977a6f1e710b9e10f5afb407706b8663ce16b7`.
+- Actual scope & Decision IDs: Implemented `apps/runner/src/fault-resilience.ts` (`ScopedCircuitBreaker` per-scope `closed -> open -> half_open -> closed` on monotonic clock, `executeWithCoordinatedRetry` honoring `Retry-After` and pausing with `429 RETRY_AFTER_EXCEEDS_DEADLINE` instead of shortening wait, `HostSleepGuard` detecting wall-clock jump / host sleep and requiring PostgreSQL `now()` lease revalidation per `REC-10`, and `verifyContainerAbsent` for `SB-07`); hardened `apps/runner/src/docker-sandbox.ts` (closing `P02-01` MINOR-1: enforces `@sha256:[0-9a-f]{64}` immutable image digest pinning `400 UNPINNED_SANDBOX_IMAGE` and streaming `maxOutputBytes` cap during stdout/stderr collection); verified in `tests/integration/p02-04-fault-injection.integration.test.ts` on real PostgreSQL 16 + real Docker 29.4.3. Decisions: `065 067 069`.
+- Lockfile digest (`bun.lock` SHA-256): `3E6AFCF75897AFC10224A986E554486DE0376E28AA771B9937426D7FD5B20026` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm run test:integration` -> exit `0` (8/8 suites, 22/22 tests PASS in 18.68s: `REC-01` circuit breaker `closed -> open -> half_open -> closed` & `RETRY_AFTER_EXCEEDS_DEADLINE`; `REC-10` wall-clock jump detection & PostgreSQL `now()` lease revalidation; `REC-02` `not_applied` retry path, `REC-03` corruption block, `REC-07` cancel non-resume; `SB-07` real Docker `AbortSignal` kill with `verifyContainerAbsent`, `@sha256` pinning `UNPINNED_SANDBOX_IMAGE`, streaming output cap; plus `P01-01..04` & `P02-01..03` regression PASS)
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 68 files 0 warnings + ESLint boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `npm run test:governance` -> exit `0` (12/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P02-04` modules and integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 optional `child.on('error')` non-blocking; Phase 02 exit readiness confirmed). Status: `DONE` (**Phase 02 DONE**, 12/36 tasks DONE). Next task: `P03-01` (Hierarchical lifecycle & DAG scheduler).

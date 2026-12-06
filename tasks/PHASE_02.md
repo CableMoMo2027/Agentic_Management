@@ -1,6 +1,6 @@
 # Phase 02 — Local Runner & Single Agent
 
-**Status:** IN_PROGRESS. Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** DONE. Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P02-01 — Hardened local execution and Git
 
@@ -49,7 +49,7 @@
 
 ## P02-04 — Fault injection for local execution
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P02-03
 - Decisions: 065 067 069
 - Relevant specifications: [SANDBOX_PROFILES](../docs/specifications/SANDBOX_PROFILES.md), [ERROR_HANDLING](../docs/specifications/ERROR_HANDLING.md), [RECOVERY_PROTOCOL](../docs/specifications/RECOVERY_PROTOCOL.md), [TRANSITION_GUARDS](../docs/specifications/TRANSITION_GUARDS.md)

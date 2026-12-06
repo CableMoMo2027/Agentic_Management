@@ -69,6 +69,16 @@ export {
 } from './egress-gateway.js';
 export { RunnerProblemError } from './errors.js';
 export {
+  type CircuitBreakerConfig,
+  type CircuitState,
+  type CoordinatedRetryOptions,
+  executeWithCoordinatedRetry,
+  HostSleepGuard,
+  type HostSleepGuardConfig,
+  ScopedCircuitBreaker,
+  verifyContainerAbsent,
+} from './fault-resilience.js';
+export {
   createScopedWorktree,
   HARDENED_GIT_FLAGS,
   type HardenedGitResult,

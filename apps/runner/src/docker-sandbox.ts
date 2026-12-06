@@ -5,6 +5,9 @@ import { sanitizeToolOutput } from './policy-broker.js';
 
 export type SandboxProfile = 'inspect' | 'develop' | 'controlled-network' | 'enhanced';
 
+const PINNED_IMAGE_DIGEST_REGEX = /@sha256:[0-9a-f]{64}$/i;
+const DEFAULT_MAX_OUTPUT_BYTES = 256 * 1024;
+
 export interface DockerSandboxOptions {
   readonly profile: SandboxProfile;
   readonly image: string;
@@ -14,6 +17,7 @@ export interface DockerSandboxOptions {
   readonly memoryMb?: number;
   readonly cpus?: number;
   readonly pidsLimit?: number;
+  readonly maxOutputBytes?: number;
   readonly signal?: AbortSignal;
   readonly controlledNetworkEnv?: {
     readonly proxyUrl: string;
@@ -25,6 +29,7 @@ export interface DockerSandboxResult {
   readonly exitCode: number;
   readonly stdout: string;
   readonly stderr: string;
+  readonly outputTruncated: boolean;
   readonly timedOut: boolean;
   readonly cancelled: boolean;
   readonly containerName: string;
@@ -79,6 +84,17 @@ export function assertDockerRuntimeReady(profile: SandboxProfile): void {
 export async function runInDockerSandbox(
   options: DockerSandboxOptions,
 ): Promise<DockerSandboxResult> {
+  if (!PINNED_IMAGE_DIGEST_REGEX.test(options.image)) {
+    throw new RunnerProblemError({
+      type: 'urn:agentic:problem:unpinned-sandbox-image',
+      title: 'Sandbox container image must be pinned by immutable @sha256 digest',
+      status: 400,
+      category: 'security',
+      code: 'UNPINNED_SANDBOX_IMAGE',
+      retriable: false,
+    });
+  }
+
   assertDockerRuntimeReady(options.profile);
 
   const containerName = `agentic-sb-${randomUUID().slice(0, 12)}`;
@@ -86,6 +102,7 @@ export async function runInDockerSandbox(
   const cpus = options.cpus ?? 1;
   const pidsLimit = options.pidsLimit ?? 64;
   const timeoutMs = options.timeoutMs ?? 30000;
+  const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
   const mountMode = options.profile === 'inspect' ? 'ro' : 'rw';
 
   const args: string[] = [
@@ -150,9 +167,28 @@ export async function runInDockerSandbox(
 
     const stdoutChunks: Buffer[] = [];
     const stderrChunks: Buffer[] = [];
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
+    let outputTruncated = false;
     let timedOut = false;
     let cancelled = false;
     let killed = false;
+
+    const appendBounded = (chunks: Buffer[], currentBytes: number, chunk: unknown): number => {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+      const remaining = maxOutputBytes - currentBytes;
+      if (remaining <= 0) {
+        outputTruncated = true;
+        return currentBytes;
+      }
+      if (buf.length > remaining) {
+        chunks.push(buf.subarray(0, remaining));
+        outputTruncated = true;
+        return maxOutputBytes;
+      }
+      chunks.push(buf);
+      return currentBytes + buf.length;
+    };
 
     const terminateContainer = () => {
       if (killed) return;
@@ -181,10 +217,10 @@ export async function runInDockerSandbox(
     }
 
     child.stdout.on('data', (chunk) => {
-      stdoutChunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      stdoutBytes = appendBounded(stdoutChunks, stdoutBytes, chunk);
     });
     child.stderr.on('data', (chunk) => {
-      stderrChunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      stderrBytes = appendBounded(stderrChunks, stderrBytes, chunk);
     });
 
     child.on('close', (code) => {
@@ -196,6 +232,7 @@ export async function runInDockerSandbox(
         exitCode: code ?? 1,
         stdout: sanitizeToolOutput(rawOut).text,
         stderr: sanitizeToolOutput(rawErr).text,
+        outputTruncated,
         timedOut,
         cancelled,
         containerName,
