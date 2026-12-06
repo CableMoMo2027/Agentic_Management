@@ -145,15 +145,40 @@ try {
     /P00-99 is DONE without a latest-session Independent Tech Lead VERDICT: APPROVED/i,
   );
 
-  // 5. Forbidden imports must fail ESLint boundary checks
+  // 5. Deliberately invalid OpenAPI & AsyncAPI fixtures must fail official contract validators
+  const badOpenApi = join(probeDir, 'invalid-openapi.yaml');
+  writeFileSync(
+    badOpenApi,
+    `openapi: 3.1.0\ninfo:\n  title: Broken\npaths:\n  /v1/broken:\n    get:\n      responses:\n        '200':\n          $ref: '#/components/responses/DoesNotExist'\n`,
+    'utf8',
+  );
+  assertMustFail(
+    'invalid OpenAPI 3.1 contract fixture',
+    [resolve(root, 'scripts/validate-contracts.mjs'), '--openapi', badOpenApi],
+    /Official Redocly OpenAPI 3\.1 validation failed/i,
+  );
+
+  const badAsyncApi = join(probeDir, 'invalid-asyncapi.yaml');
+  writeFileSync(
+    badAsyncApi,
+    `asyncapi: 3.0.0\ninfo:\n  title: Broken\nchannels:\n  broken:\n    messages:\n      bad:\n        $ref: '#/components/messages/DoesNotExist'\n`,
+    'utf8',
+  );
+  assertMustFail(
+    'invalid AsyncAPI 3.0 contract fixture',
+    [resolve(root, 'scripts/validate-contracts.mjs'), '--asyncapi', badAsyncApi],
+    /Official @asyncapi\/parser validation failed/i,
+  );
+
+  // 6. Forbidden imports must fail ESLint boundary checks
   assertMustPass('forbidden imports negative probe (4/4)', [
     resolve(root, 'scripts/test-boundary-negative.mjs'),
   ]);
 
-  // 6. Real repository task governance check must pass
+  // 7. Real repository task governance check must pass
   assertMustPass('task governance check', [resolve(root, 'scripts/check-task-governance.mjs')]);
 
-  console.log('PASS: All P00-02 CI negative and governance gates verified.');
+  console.log('PASS: All P00-02/P00-04 CI negative and governance gates verified.');
 } finally {
   rmSync(probeDir, { recursive: true, force: true });
 }

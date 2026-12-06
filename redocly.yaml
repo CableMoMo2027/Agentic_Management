@@ -1,0 +1,15 @@
+# Redocly OpenAPI 3.1 validation config (P00-04)
+# Keeps all structural, schema, reference, and OpenAPI 3.1 spec rules at error severity.
+# Style-only rules intentionally relaxed:
+# - no-empty-servers: off (README.md forbids inventing production server URLs in spec drafts)
+# - operation-summary: off (all 23 operations use detailed descriptions)
+# - info-license: off (product licensing is tracked in OQ-01)
+# - no-required-schema-properties-undefined: warn (JSON Schema 2020-12 `not: { required: [...] }` XOR pattern)
+extends:
+  - recommended
+
+rules:
+  no-empty-servers: off
+  operation-summary: off
+  info-license: off
+  no-required-schema-properties-undefined: warn

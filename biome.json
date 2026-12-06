@@ -9,6 +9,7 @@
     "includes": [
       "apps/**",
       "packages/**",
+      "!packages/contracts/src/generated",
       "scripts/**",
       "tests/**",
       "vitest.config.ts",

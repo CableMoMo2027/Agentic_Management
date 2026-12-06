@@ -51,3 +51,4 @@ export const ProblemSchema = z
 
 export type TaskState = z.infer<typeof TaskStateSchema>;
 export type Problem = z.infer<typeof ProblemSchema>;
+export type * as OpenApiContract from './generated/openapi.types.js';

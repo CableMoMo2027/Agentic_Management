@@ -1,11 +1,11 @@
 # PROPOSED Minimal Local Supabase Compose Profile (V2.3 — P00-03 RAM Probe baseline).
 # Disables heavy optional services (studio, analytics/logflare, storage, imgproxy, edge-runtime, postgres-meta, supavisor)
 # to fit the 16 GB reference host idle budget (<= 4 GiB full local).
-# Pin exact image digests in validation/dependency-matrix.csv during P00-03 before production use.
+# Pin exact image digest verified in P00-03 Probe 1 (2026-12-06).
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${LOCAL_PG_USER:-postgres}

@@ -1,10 +1,10 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; Phase 00 IN_PROGRESS (`P00-01` and `P00-02` DONE with independent Tech Lead approval; next: `P00-03` after Owner host/OS confirmation). Application business logic, provider integrations, SQL execution, benchmarks and deployment have not been executed yet.
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`P00-01`, `P00-02`, `P00-03`, `P00-04` all independently Tech Lead `APPROVED`). Ready to begin **Phase 01 — Core Infrastructure & Security (`P01-01`)**.
 
 | Phase | Status | Evidence |
 |---|---|---|
-| 00 | IN_PROGRESS | `P00-01` & `P00-02` DONE (Independent Tech Lead `APPROVED`); `P00-03..04` NOT_STARTED |
+| 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
 | 01 | NOT_STARTED | None |
 | 02 | NOT_STARTED | None |
 | 03 | NOT_STARTED | None |
@@ -16,8 +16,8 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 09 | NOT_STARTED | None |
 
 ## Current blockers / unresolved prerequisites
-- No confirmed repository location, target OS matrix, pinned dependency versions, hosting/relay plan, performance budgets or reference workload.
-- No working local infrastructure or security validation evidenced. See OPEN_QUESTIONS.md. Resolve only what blocks the current slice; do not guess sensitive defaults.
+- Phase 00 foundation blockers resolved on Windows 11 x64 (`15.71 GiB` RAM, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`).
+- Remaining phase-gated prerequisites (hosting/relay topology, cloud Supabase/LiveKit credentials, provider API keys, calibrated runtime budgets) remain tracked in `OPEN_QUESTIONS.md` and will be resolved at their respective phase gates (`P01+`).
 
 ## Handoff template (append per session)
 - Session/date, actor, task ID, branch/worktree, base/current commit:
@@ -86,4 +86,33 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (verified with expected diagnostic output: deliberately failing test -> AssertionError, fake-green 0-assertion test -> requireAssertions error, invalid schema -> ZodError via `pathToFileURL`, unapproved DONE task -> per-task governance error, forbidden imports 4/4 rejected, repo task governance verified)
   - `uv run validation/validate_documents.py` -> exit `0`
 - Tests not run & why: Playwright browser execution (browser binaries intentionally not downloaded in `P00-02`; real browser E2E wired in Phase 01/04/05/07), Testcontainers live Docker container launch (scheduled in `P00-03` SQL/RAM probes), and live AI provider calls (forbidden/deferred to Phase 02/06; no live provider claims made).
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P00-02` working tree and issued `VERDICT: APPROVED` (0 blockers; all BLOCKER-1..2, MAJOR-1..2, MINOR-1 resolved). Status: `DONE`. Next: confirm target OS/reference dev host with Owner and execute `P00-03` (Phase 00 Probes 1, 3, 4).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P00-02` working tree and issued `VERDICT: APPROVED` (0 blockers; all BLOCKER-1..2, MAJOR-1..2, MINOR-1 resolved). Status: `DONE`. Committed on `main` at `58b442565960e114a69b69ee5024fd6719f7f227`.
+
+## Session 2026-12-06 (4) — P00-03 Phase 00 Probes 1, 3, 4 (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-06 (Asia/Bangkok), Antigravity coding agent, `P00-03`, branch `main`, base commit `58b442565960e114a69b69ee5024fd6719f7f227`.
+- Verified reference dev host specs: Windows 11 x64 (`win32`, `10.0.26300`), `12th Gen Intel(R) Core(TM) i7-12650H` (16 logical cores), `15.71 GiB` total RAM (`~16 GB` confirmed reference tier), `Node v26.1.0`, `Bun 1.4.5`, `Docker 29.4.3` (`linux/x86_64` WSL2 VM `7.609 GiB`).
+- Files added/changed: `scripts/probe-p00-03-job-objects.mjs`, `scripts/probe-p00-03-node-pty.mjs`, `scripts/probe-p00-03-sql.mjs`, `scripts/probe-p00-03-ram.mjs`, `infra/supabase/docker-compose.minimal.yml` (pinned exact `postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d`), `validation/dependency-matrix.csv`, `tasks/PHASE_00.md`, `PROGRESS.md`.
+- Commands & actual results:
+  - `node ./scripts/probe-p00-03-sql.mjs` -> exit `0` (`postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d`; `001_collaboration.draft.sql` PASS `collab=17`; `001_engineering.draft.sql` PASS `eng=25`; 42/42 tables executed with `psql -v ON_ERROR_STOP=1`)
+  - `node ./scripts/probe-p00-03-ram.mjs` -> exit `0` (`postgres-1` idle RAM `35.05 MiB / 7.609 GiB`, `0.45%` mem, `0.02%` CPU)
+  - `node ./scripts/probe-p00-03-job-objects.mjs` -> exit `0` (`PASS: Windows Job Object (JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE) terminated parent=5692 and grandchild=24820 cleanly (0 orphans).`)
+  - `node ./scripts/probe-p00-03-node-pty.mjs` -> exit `0` (`installed node-pty@1.1.0` in 4.07s via Bun `1.4.5`; `PASS: node-pty spawned, resized (100x30), echoed marker, and exited cleanly (exitCode=0, node=v26.1.0, platform=win32).`)
+  - `npm run lint` + `npm run test` + `npm run test:ci-gates` + `uv run validation/validate_documents.py` -> exit `0`
+- Tests not run & why: GoTrue/Realtime container RAM delta and Drizzle custom SQL migration execution (deferred to `P01-01`/`P01-04` when Auth/Realtime/Drizzle are wired); POSIX `-pgid` process-tree kill (host is Windows x64; CI `ubuntu-latest` / Linux host will verify POSIX `-pgid` in Phase 02); OpenAPI/AsyncAPI official validators + Zod codegen (scheduled next in `P00-04`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P00-03` probes and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors). Status: `DONE`. Next: `P00-04` (Probe 2: OpenAPI/AsyncAPI official validators & TS/Zod codegen).
+
+## Session 2026-12-06 (5) — P00-04 Official Contract Validation & Codegen Drift (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-06 (Asia/Bangkok), Antigravity coding agent, `P00-04`, branch `main`, base commit `58b442565960e114a69b69ee5024fd6719f7f227` (plus approved `P00-03`).
+- Actual scope & Decision IDs: Installed exact-pinned official validators & codegen (`@redocly/cli@2.87.0`, `@asyncapi/parser@3.6.6`, `openapi-typescript@7.13.0`); added `redocly.yaml`, `scripts/validate-contracts.mjs`, generated `packages/contracts/src/generated/openapi.types.ts` (re-exported as `OpenApiContract` from `@agentic-management/contracts`); wired `validate:contracts` and `generate:contracts` in `package.json` and `.github/workflows/ci.yml`; added negative invalid OpenAPI 3.1 & invalid AsyncAPI 3.0 contract fixture tests to `scripts/test-ci-gates.mjs`. Decisions: `062 064 070`.
+- Lockfile digest (`bun.lock` SHA-256) & script trust: `358AFB233E595432C9EA03190AE148316EDE37C166422411E0E79722178CB72C`; `"trustedDependencies": []` blocked 4 transitive postinstall scripts (`ssh2@1.17.0`, `protobufjs@7.6.6`, `cpu-features@0.0.10`, `@scarf/scarf@1.4.0`); zero untrusted scripts executed.
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`):
+  - `bun install --frozen-lockfile` -> exit `0` (474 installs across 511 packages, no changes)
+  - `npm run build` -> exit `0` (7/7 packages built under Node including generated `openapi.types.ts`)
+  - `npm run typecheck` -> exit `0` (10/10 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 37 files 0 warnings + ESLint boundaries passed)
+  - `npm run test` -> exit `0` (6/6 Vitest unit & redaction tests passed)
+  - `npm run validate:contracts` -> exit `0` (`@redocly/cli` OpenAPI 3.1 PASS; `@asyncapi/parser` AsyncAPI 3.0 0 errors PASS; `openapi-typescript` zero drift PASS)
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates passed, including deliberately invalid OpenAPI 3.1 and invalid AsyncAPI 3.0 fixtures)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- Tests not run & why: Live HTTP/WebSocket endpoint contract tests (no application runtime endpoints exist yet; deferred to Phase 01+).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P00-04` files, codegen output, and CI gates and issued `VERDICT: APPROVED` (0 blockers, 0 majors). Status: `DONE`. **Phase 00 complete (4/4 tasks DONE, 4/36 total).** Next task: `P01-01` (Authenticated workspace vertical slice — Auth, Drizzle, RLS, `SEC-04`).

@@ -128,11 +128,9 @@ try {
 }
 `;
 
-const res = spawnSync(
-  'powershell.exe',
-  ['-NoProfile', '-NonInteractive', '-Command', psScript],
-  { encoding: 'utf8' },
-);
+const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
+  encoding: 'utf8',
+});
 
 if (res.stdout) process.stdout.write(res.stdout);
 if (res.stderr) process.stderr.write(res.stderr);

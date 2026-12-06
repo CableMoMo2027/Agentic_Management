@@ -26,17 +26,17 @@ try {
     'utf8',
   );
 
-  const bunBin = process.env.BUN_BIN ?? 'bun';
+  const bunBin = platform() === 'win32' ? 'bun.cmd' : 'bun';
+  console.log(`Installing node-pty in ${probeDir} using ${bunBin}...`);
   const install = spawnSync(bunBin, ['add', '--exact', 'node-pty'], {
     cwd: probeDir,
-    encoding: 'utf8',
+    stdio: 'inherit',
+    timeout: 60000,
     shell: platform() === 'win32',
   });
   if (install.error) {
     console.error('Install spawn error:', install.error);
   }
-  if (install.stdout) process.stdout.write(install.stdout);
-  if (install.stderr) process.stderr.write(install.stderr);
   if (install.status !== 0) {
     console.error(`FAIL: bun add node-pty exited ${install.status}`);
     process.exit(install.status ?? 1);
