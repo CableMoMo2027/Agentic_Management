@@ -1,0 +1,60 @@
+name: CI Quality Baseline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, Typecheck, Lint, Tests & Doc Validation
+    runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+      TURBO_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Bun (exact pin)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+
+      - name: Frozen install (no untrusted lifecycle scripts)
+        run: bun install --frozen-lockfile
+
+      - name: Build all apps and packages under Node
+        run: npm run build
+
+      - name: Independent per-app builds
+        run: |
+          npm run build:web
+          npm run build:api
+          npm run build:runner
+
+      - name: Strict TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Biome & ESLint boundary checks
+        run: npm run lint
+
+      - name: Unit tests & secret redaction suite (Vitest)
+        run: npm run test
+
+      - name: CI negative & governance gates (failing test, fake-green, invalid schema, boundaries)
+        run: npm run test:ci-gates
+
+      - name: Setup uv for specification validation
+        uses: astral-sh/setup-uv@v5
+
+      - name: Validate specification & contract invariants
+        run: uv run validation/validate_documents.py

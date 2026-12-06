@@ -1,6 +1,7 @@
 {
   "name": "agentic-management",
   "private": true,
+  "type": "module",
   "version": "0.0.1-scaffold",
   "packageManager": "bun@1.4.5",
   "engines": {
@@ -10,21 +11,32 @@
     "apps/*",
     "packages/*"
   ],
+  "trustedDependencies": [],
   "scripts": {
-    "build": "node ./node_modules/turbo/bin/turbo run build",
-    "typecheck": "node ./node_modules/turbo/bin/turbo run typecheck",
+    "build": "node ./scripts/run-turbo.mjs run build",
+    "build:web": "node ./scripts/run-turbo.mjs run build --filter=@agentic-management/web",
+    "build:api": "node ./scripts/run-turbo.mjs run build --filter=@agentic-management/api",
+    "build:runner": "node ./scripts/run-turbo.mjs run build --filter=@agentic-management/runner",
+    "typecheck:tests": "node ./node_modules/typescript/bin/tsc -p tsconfig.tests.json --noEmit",
+    "typecheck": "node ./scripts/run-turbo.mjs run typecheck && node ./node_modules/typescript/bin/tsc -p tsconfig.tests.json --noEmit",
     "lint:biome": "node ./node_modules/@biomejs/biome/bin/biome check .",
     "lint:boundaries": "node ./node_modules/eslint/bin/eslint.js apps packages",
     "lint": "node ./scripts/run-all-lint.mjs",
+    "test": "node ./node_modules/vitest/vitest.mjs run",
     "test:boundaries": "node ./scripts/test-boundary-negative.mjs",
+    "test:governance": "node ./scripts/check-task-governance.mjs",
+    "test:ci-gates": "node ./scripts/test-ci-gates.mjs",
     "validate:docs": "uv run validation/validate_documents.py"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
+    "@playwright/test": "1.65.2",
     "@types/node": "26.6.11",
     "@typescript-eslint/parser": "8.74.0",
     "eslint": "10.16.0",
+    "testcontainers": "12.2.2",
     "turbo": "2.11.14",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
   }
 }
