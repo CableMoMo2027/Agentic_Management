@@ -92,10 +92,83 @@ export const ProjectSummarySchema = z
   })
   .strict();
 
+export const ControlModeSchema = z.enum(['autopilot', 'copilot', 'manual']);
+
+export const CommandActionSchema = z.enum([
+  'start',
+  'pause',
+  'resume',
+  'unblock',
+  'repair',
+  'deliver',
+  'cancel',
+  'reconcile',
+]);
+
+export const CreateTaskRequestSchema = z
+  .object({
+    requirement: z.string().trim().min(1).max(4000),
+    controlMode: ControlModeSchema.default('copilot'),
+  })
+  .strict();
+
+export const TaskSummarySchema = z
+  .object({
+    id: UuidSchema,
+    projectId: UuidSchema,
+    requirement: z.string().min(1),
+    controlMode: ControlModeSchema,
+    state: TaskStateSchema,
+    revision: z.number().int().min(0),
+    stateVersion: z.number().int().min(0),
+    createdAt: z.string(),
+  })
+  .strict();
+
+export const SubmitCommandRequestSchema = z
+  .object({
+    projectId: UuidSchema,
+    taskId: UuidSchema,
+    action: CommandActionSchema,
+    expectedRevision: z.number().int().min(0),
+    leaseEpoch: z.number().int().min(1),
+  })
+  .strict();
+
+export const CommandReceiptSchema = z
+  .object({
+    id: UuidSchema,
+    projectId: UuidSchema,
+    taskId: UuidSchema,
+    action: CommandActionSchema,
+    state: z.enum(['accepted', 'running', 'succeeded', 'failed', 'uncertain', 'cancelled']),
+    revision: z.number().int().min(0),
+    leaseEpoch: z.number().int().min(1),
+    createdAt: z.string(),
+  })
+  .strict();
+
+export const DeviceGrantPayloadSchema = z
+  .object({
+    deviceId: UuidSchema,
+    principalId: UuidSchema,
+    issuer: z.string().min(1),
+    scope: z.string().min(1),
+    exp: z.number().int().positive(),
+  })
+  .strict();
+
+export type DeviceGrantPayload = z.infer<typeof DeviceGrantPayloadSchema>;
 export type TaskState = z.infer<typeof TaskStateSchema>;
 export type Problem = z.infer<typeof ProblemSchema>;
 export type CreateWorkspaceRequest = z.infer<typeof CreateWorkspaceRequestSchema>;
 export type WorkspaceSummary = z.infer<typeof WorkspaceSummarySchema>;
 export type CreateProjectRequest = z.infer<typeof CreateProjectRequestSchema>;
 export type ProjectSummary = z.infer<typeof ProjectSummarySchema>;
+export type ControlMode = z.infer<typeof ControlModeSchema>;
+export type CommandAction = z.infer<typeof CommandActionSchema>;
+export type CreateTaskRequest = z.infer<typeof CreateTaskRequestSchema>;
+export type TaskSummary = z.infer<typeof TaskSummarySchema>;
+export type SubmitCommandRequest = z.infer<typeof SubmitCommandRequestSchema>;
+export type CommandReceipt = z.infer<typeof CommandReceiptSchema>;
 export type * as OpenApiContract from './generated/openapi.types.js';

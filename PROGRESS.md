@@ -1,11 +1,11 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`); **Phase 01 IN_PROGRESS** (`P01-01` DONE with independent Tech Lead approval & real PostgreSQL 16 `SEC-04` verification; next: `P01-02`).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`); **Phase 01 IN_PROGRESS** (`P01-01` DONE at `051289a`; `P01-02` DONE with independent Tech Lead approval & real Postgres 16 `SEC-01` + `SEC-14` verification; next: `P01-03`).
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
-| 01 | IN_PROGRESS | `P01-01` DONE (Independent Tech Lead `APPROVED`, real Postgres 16 `SEC-04` PASS); `P01-02..04` NOT_STARTED |
+| 01 | IN_PROGRESS | `P01-01` & `P01-02` DONE (Independent Tech Lead `APPROVED`, `SEC-01`/`SEC-04`/`SEC-14` PASS); `P01-03..04` NOT_STARTED |
 | 02 | NOT_STARTED | None |
 | 03 | NOT_STARTED | None |
 | 04 | NOT_STARTED | None |
@@ -132,4 +132,21 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `uv run validation/validate_documents.py` -> exit `0`
 - Tests not run & why: Live GoTrue/Supabase Auth HTTP container (HS256 JWT issuance/verification exercised directly via RFC 7519 tokens; full GoTrue/cloud admission wired in `P01-03`/`P01-04`); Next.js browser UI shell (wired in `P04-01`/`P04-03`).
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P01-01` working tree and issued `VERDICT: APPROVED` (all BLOCKER-1..2, MAJOR-1, MINOR-1 resolved). Status: `DONE` (5/36 tasks DONE). Next task: `P01-02` (Local device trust, runner registration/consent, lease epoch, durable task/journal/checkpoint baseline, `SEC-01`, `SEC-14`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P01-01` working tree and issued `VERDICT: APPROVED` (all BLOCKER-1..2, MAJOR-1, MINOR-1 resolved). Status: `DONE` (5/36 tasks DONE). Committed on `main` at `051289a412d5cd227eb1359086578a069dd43a37`.
+
+## Session 2026-12-07 (7) — P01-02 Local Device Trust & Durable State (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P01-02`, branch `main`, base commit `051289a412d5cd227eb1359086578a069dd43a37`.
+- Actual scope & Decision IDs: Extended `packages/database` Drizzle schema (`devices`, `runner_leases`, `agents`, `tasks`, `runs`, `checkpoints`, `command_journal`) and added custom SQL RLS migration (`packages/database/src/migrations/002_p01_02_device_lease_rls.sql`, revoking `DELETE` on `eng.runner_leases` and `eng.command_journal`); implemented `apps/runner` Ed25519 device trust (`device-trust.ts` with PostgreSQL `now()` expiry & revocation verification), atomic CAS runner lease manager (`lease-manager.ts`, one runner per project + monotonic epoch), durable task/journal/checkpoint store (`durable-store.ts`), and loopback-only (`127.0.0.1`) HTTP server (`local-http.ts`) with `SEC-14` (`TH-17`) `Host`/`Origin` allowlists and non-cookie auth; verified via real PostgreSQL 16 integration suite (`tests/integration/p01-02-sec01-sec14.integration.test.ts`). Decisions: `008 010 015 042 049 050 064 065 066`.
+- Lockfile digest (`bun.lock` SHA-256): `9707123736AB5A1A2D39433330A58C742452094245EB52B0B24AA00B120B7B2F` (zero new external npm dependencies; `"trustedDependencies": []` preserved).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm run test:integration` -> exit `0` (2/2 suites, 3/3 tests PASS in 10.96s on real Postgres 16: `SEC-01` unpaired/revoked/expired/bad-signature/wrong-scope device denied + mismatched `:runnerId` denied `403 RUNNER_ID_MISMATCH` + redacted logs; `SEC-14` DNS-rebinding `Host`, cross-origin `Origin`, cookie-only auth denied; single active lease per project `409 LEASE_HELD`; CAS transfer epoch 1->2 & stale epoch 1 fenced `409 STALE_LEASE_EPOCH`; `DELETE FROM eng.runner_leases` denied; task, command journal & lease-fenced checkpoint survive runner restart with zero cloud calls; plus `P01-01`/`SEC-04` regression PASS)
+  - `bun install --frozen-lockfile` -> exit `0`
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 51 files 0 warnings + ESLint boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- Tests not run & why: Remote relay / E2EE transport (`P08-02`), Docker sandbox execution (`P02-01`), and cloud selective sync (`P01-03`/`P08-01`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P01-02` working tree and issued `VERDICT: APPROVED` (all BLOCKER-1, MAJOR-1..2, MINOR-1 resolved). Status: `DONE` (6/36 tasks DONE). Next task: `P01-03` (Shared cloud admission and data boundary).

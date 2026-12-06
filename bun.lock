@@ -43,6 +43,7 @@
         "@agentic-management/config": "workspace:*",
         "@agentic-management/contracts": "workspace:*",
         "@agentic-management/database": "workspace:*",
+        "@agentic-management/observability": "workspace:*",
       },
     },
     "apps/web": {
