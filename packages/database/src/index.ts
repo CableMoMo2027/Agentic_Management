@@ -19,6 +19,15 @@ export {
   withCollabActorTransaction,
 } from './client.js';
 export {
+  applyCloudMigrations,
+  applyLocalMigrations,
+  applyMigrationChain,
+  getCloudMigrationChain,
+  getLocalMigrationChain,
+  type MigrationResult,
+  type MigrationStep,
+} from './migrator.js';
+export {
   collabAuditEvents,
   collabProfiles,
   collabSchema,

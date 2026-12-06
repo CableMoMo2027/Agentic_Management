@@ -1,11 +1,11 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`); **Phase 01 IN_PROGRESS** (`P01-01`..`P01-03` DONE with independent Tech Lead approval; next: `P01-04` Phase 01 exit verification).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`) and **Phase 01 DONE** (`P01-01..04` all independently Tech Lead `APPROVED`, 8/36 tasks DONE). Ready to begin **Phase 02 — Local Runner & Single Agent (`P02-01`)**.
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
-| 01 | IN_PROGRESS | `P01-01..03` DONE (Independent Tech Lead `APPROVED`); `P01-04` NOT_STARTED |
+| 01 | DONE | `P01-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 4/4 real Postgres 16 suites PASS) |
 | 02 | NOT_STARTED | None |
 | 03 | NOT_STARTED | None |
 | 04 | NOT_STARTED | None |
@@ -164,4 +164,19 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run validate:contracts` -> exit `0`
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P01-03` files and real Postgres 16 integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors). Status: `DONE` (7/36 tasks DONE). Next task: `P01-04` (Verify schema, RLS and ownership — `prevent_self_review` trigger, separate instances fresh/upgrade migrations, backup/restore fixture, Phase 01 exit).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P01-03` files and real Postgres 16 integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors). Status: `DONE` (7/36 tasks DONE). Committed on `main` at `65f87d7ef9c4962b4371661430262e438abf22aa`.
+
+## Session 2026-12-07 (9) — P01-04 Verify Schema, RLS & Ownership (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P01-04`, branch `main`, base commit `65f87d7ef9c4962b4371661430262e438abf22aa`.
+- Actual scope & Decision IDs: Added custom SQL migration `packages/database/src/migrations/004_p01_04_quality_gates_and_triggers.sql` (`eng.prevent_self_review` + symmetric `eng.prevent_retroactive_self_review` triggers, immutable governance table grants/revokes, and fail-closed RLS policies); implemented checksum-verified `packages/database/src/migrator.ts` (`applyLocalMigrations`, `applyCloudMigrations`, `applyMigrationChain`) separating local `eng` and cloud `collab` migration chains; verified on two separate PostgreSQL 16 containers (`tests/integration/p01-04-schema-rls-ownership.integration.test.ts`). Decisions: `063 066 070`.
+- Lockfile digest (`bun.lock` SHA-256): `9707123736AB5A1A2D39433330A58C742452094245EB52B0B24AA00B120B7B2F` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm run test:integration` -> exit `0` (4/4 suites, 6/6 tests PASS in 12.02s on real Postgres 16: fresh + upgrade + idempotent migrations across 2 physically separate Local/Cloud containers; 25/25 `eng` + 17/17 `collab` = 42/42 `FORCE ROW LEVEL SECURITY`; `agentic_runtime` & `agentic_collab_runtime` verified `rolsuper=false, rolbypassrls=false, rolcanlogin=false`; `trg_prevent_self_review` blocks author self-review with SQLSTATE `P0001`; `eng.deliveries` FK blocks `changes_requested` review with SQLSTATE `23503`; independent Tech Lead `approved` review + delivery succeeds; real `pg_dump` -> `createdb` -> `psql -v ON_ERROR_STOP=1` restore preserves deliveries & triggers; plus `P01-01`/`P01-02`/`P01-03` regression PASS)
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 56 files 0 warnings + ESLint boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P01-04` files and real Postgres 16 integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors). Status: `DONE`. **Phase 01 complete (4/4 tasks DONE, 8/36 total).** Next task: `P02-01` (Hardened local execution & Git — policy broker, Docker sandbox, scoped worktree, `SB-01..05/07/08`, `SEC-06/08`).

@@ -1,6 +1,6 @@
 # Phase 01 — Core Infrastructure & Security
 
-**Status:** IN_PROGRESS. Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** DONE. Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P01-01 — Authenticated workspace vertical slice
 
@@ -49,7 +49,7 @@
 
 ## P01-04 — Verify schema, RLS and ownership
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P01-02 P01-03
 - Decisions: 063 066 070
 - Relevant specifications: [DATABASE_SCHEMA](../docs/specifications/DATABASE_SCHEMA.md), [DATABASE_ERD](../docs/specifications/DATABASE_ERD.md), [DATA_SYNC_PROTOCOL](../docs/specifications/DATA_SYNC_PROTOCOL.md), [THREAT_MODEL](../docs/specifications/THREAT_MODEL.md)
