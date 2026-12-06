@@ -2,6 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
+  type AgentOfficeProjection,
+  AiOfficeStateController,
+  MVP_OFFICE_CUSTOMIZATION_SCOPE,
+} from '../office/ai-office-state.js';
+import {
   AVATAR_PRESETS,
   type AvatarPreset,
   DEFAULT_OFFICE_MAP_LAYOUT,
@@ -13,27 +18,21 @@ import { PhaserOfficeController } from '../office/phaser-office-controller.js';
 export interface VirtualOfficeCanvasProps {
   readonly paused: boolean;
   readonly workspaceId: string | null;
+  readonly workspaceEpoch: number;
+  readonly onOpenLinkedTask?: (taskId: string | null) => void;
 }
 
-const DEFAULT_ENTITIES = [
-  { entityId: 'owner-1', displayName: 'Owner (You)', presetIdx: 0, status: 'working' as const },
-  {
-    entityId: 'agent-pm',
-    displayName: 'Project Manager',
-    presetIdx: 3,
-    status: 'waiting' as const,
-  },
-  { entityId: 'agent-tl', displayName: 'Tech Lead', presetIdx: 0, status: 'review' as const },
-  { entityId: 'agent-be', displayName: 'Backend Dev', presetIdx: 1, status: 'working' as const },
-  { entityId: 'agent-fe', displayName: 'Frontend Dev', presetIdx: 2, status: 'delivered' as const },
-  { entityId: 'agent-qa', displayName: 'QA Engineer', presetIdx: 4, status: 'idle' as const },
-] as const;
-
-export function VirtualOfficeCanvas({ paused, workspaceId }: VirtualOfficeCanvasProps) {
+export function VirtualOfficeCanvas({
+  paused,
+  workspaceId,
+  workspaceEpoch,
+  onOpenLinkedTask,
+}: VirtualOfficeCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   // Isolated non-authoritative frame store kept in a ref so 30/60 FPS ticks never churn React
   const frameStoreRef = useRef<OfficeFrameStateStore | null>(null);
   const controllerRef = useRef<PhaserOfficeController | null>(null);
+  const officeStateRef = useRef<AiOfficeStateController | null>(null);
   const pausedRef = useRef<boolean>(paused);
   pausedRef.current = paused;
 
@@ -43,27 +42,38 @@ export function VirtualOfficeCanvas({ paused, workspaceId }: VirtualOfficeCanvas
     AVATAR_PRESETS[0]?.presetId ?? 'architect-slate',
   );
   const [mountError, setMountError] = useState<string | null>(null);
+  const [agents, setAgents] = useState<readonly AgentOfficeProjection[]>([]);
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>('agent-be');
 
   if (!frameStoreRef.current) {
-    const store = new OfficeFrameStateStore();
-    const tilePx = DEFAULT_OFFICE_MAP_LAYOUT.tileSizePx * DEFAULT_OFFICE_MAP_LAYOUT.renderScale;
-    DEFAULT_ENTITIES.forEach((entry, index) => {
-      const spawn =
-        DEFAULT_OFFICE_MAP_LAYOUT.spawnPoints[index] ?? DEFAULT_OFFICE_MAP_LAYOUT.spawnPoints[0];
-      const preset = AVATAR_PRESETS[entry.presetIdx] ?? AVATAR_PRESETS[0];
-      if (spawn && preset) {
-        store.upsertEntity({
-          entityId: entry.entityId,
-          displayName: entry.displayName,
-          avatar: preset,
-          status: entry.status,
-          x: (spawn.tileX + 0.5) * tilePx,
-          y: (spawn.tileY + 0.5) * tilePx,
-        });
-      }
-    });
-    frameStoreRef.current = store;
+    frameStoreRef.current = new OfficeFrameStateStore();
   }
+  if (!officeStateRef.current) {
+    officeStateRef.current = new AiOfficeStateController({
+      workspaceId: workspaceId ?? 'ws-default',
+      workspaceEpoch,
+      frameStore: frameStoreRef.current,
+    });
+  }
+
+  // Respect OS prefers-reduced-motion automatically on first client mount (P05-01 MINOR-1)
+  useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setReducedMotion(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const officeState = officeStateRef.current;
+    if (!officeState) return;
+    officeState.resetWorkspace(workspaceId ?? 'ws-default', workspaceEpoch);
+    setAgents(officeState.listAgents());
+    setSelectedAgentId(officeState.getSelectedAgent()?.agentId ?? null);
+  }, [workspaceId, workspaceEpoch]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -112,10 +122,10 @@ export function VirtualOfficeCanvas({ paused, workspaceId }: VirtualOfficeCanvas
   const handlePresetChange = (preset: AvatarPreset) => {
     setSelectedPresetId(preset.presetId);
     const frameStore = frameStoreRef.current;
-    const existing = frameStore?.getEntity('owner-1');
+    const existing = frameStore?.getEntity('agent-be');
     if (frameStore && existing) {
       frameStore.upsertEntity({
-        entityId: 'owner-1',
+        entityId: 'agent-be',
         displayName: existing.displayName,
         avatar: preset,
         status: existing.status,
@@ -125,6 +135,8 @@ export function VirtualOfficeCanvas({ paused, workspaceId }: VirtualOfficeCanvas
       });
     }
   };
+
+  const selectedAgent = agents.find((a) => a.agentId === selectedAgentId) ?? null;
 
   return (
     <div className="ew-office-canvas-wrap">
@@ -182,9 +194,53 @@ export function VirtualOfficeCanvas({ paused, workspaceId }: VirtualOfficeCanvas
         aria-label="2D Pixel Virtual Office Canvas (cosmetic visual view; use direct navigation buttons for accessible controls)"
       />
 
+      <section className="ew-role-grid" aria-label="Department and Agent State Inspector">
+        {agents.map((agent) => (
+          <button
+            key={agent.agentId}
+            type="button"
+            className={
+              agent.agentId === selectedAgentId ? 'ew-role-card ew-item-active' : 'ew-role-card'
+            }
+            onClick={() => {
+              officeStateRef.current?.selectAgent(agent.agentId);
+              setSelectedAgentId(agent.agentId);
+            }}
+          >
+            <strong>{agent.displayName}</strong>
+            <span className="ew-muted">
+              Dept: {agent.departmentId} · {agent.activity}
+            </span>
+            <span className="ew-muted">
+              {agent.taskState ?? 'idle'}
+              {agent.source === 'simulated_fixture' ? ' [SIMULATED]' : ''}
+            </span>
+          </button>
+        ))}
+      </section>
+
+      {selectedAgent ? (
+        <div className="ew-file-header">
+          <span>
+            Selected: <strong>{selectedAgent.displayName}</strong> ({selectedAgent.role}) · Scope:{' '}
+            <code>{selectedAgent.permissionScope}</code> · Rev {selectedAgent.revision}
+          </span>
+          {onOpenLinkedTask ? (
+            <button
+              type="button"
+              className="ew-primary-btn"
+              onClick={() => onOpenLinkedTask(selectedAgent.taskId)}
+            >
+              Open Linked Panel
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       <p className="ew-muted">
-        Assets: {OFFICE_ASSET_MANIFEST.length} Project-Original-MIT procedural packs · Frame state
-        is non-authoritative and isolated from React state.
+        Assets: {OFFICE_ASSET_MANIFEST.length} Project-Original-MIT procedural packs · MVP
+        customization: {MVP_OFFICE_CUSTOMIZATION_SCOPE.cosmeticLayoutOnly ? 'cosmetic-only' : ''}{' '}
+        (never alters permissions or task identity).
       </p>
     </div>
   );

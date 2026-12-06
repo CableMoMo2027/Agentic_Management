@@ -32,6 +32,22 @@ export {
   type LocalWorktreeDiff,
 } from './editor-client.js';
 export {
+  type AgentActivityProjection,
+  type AgentOfficeProjection,
+  AiOfficeStateController,
+  type CosmeticFurnitureItem,
+  type DepartmentId,
+  type DepartmentLayoutConfig,
+  type LogicalAgentRole,
+  type MappedTaskVisualState,
+  MVP_OFFICE_CUSTOMIZATION_SCOPE,
+  type MvpOfficeCustomizationScope,
+  mapTaskStateToOfficeProjection,
+  type OfficeEventSource,
+  type OfficeStateApplyResult,
+  type RunnerOfficeEvent,
+} from './office/ai-office-state.js';
+export {
   type AssetProvenanceRecord,
   AVATAR_PRESETS,
   AVATAR_STATUS_BADGES,
@@ -60,6 +76,13 @@ export {
   OfficeFrameStateStore,
   type OfficeFrameTelemetry,
 } from './office/frame-state.js';
+export {
+  AdaptiveRenderBudgetController,
+  type AdaptiveRenderOptions,
+  type AdaptiveRenderReport,
+  type RenderBudgetMode,
+  type RenderBudgetTransition,
+} from './office/perf-adaptive-render.js';
 export {
   browserPhaserAdapter,
   type OfficeControllerMetrics,

@@ -128,6 +128,13 @@ export function AdaptiveWorkspaceShell({
             <VirtualOfficeCanvas
               paused={store.officeRenderPaused}
               workspaceId={activeWs?.id ?? null}
+              workspaceEpoch={store.workspaceEpoch}
+              onOpenLinkedTask={(taskId) => {
+                if (taskId) {
+                  store.selectTask(taskId);
+                }
+                store.setShellLayout('split');
+              }}
             />
             <h2 className="ew-heading">Office Direct Navigation (No Forced Avatar Motion)</h2>
             <p className="ew-muted">

@@ -1,6 +1,6 @@
 # Phase 05 — AI Management & Pixel Art World
 
-**Status:** IN_PROGRESS (`P05-01` DONE; `P05-02` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** DONE (`P05-01` and `P05-02` both `DONE` with verified QA evidence and Independent Tech Lead approval `c5da405c-7e03-4acf-8f13-313fd2f8f08c`). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P05-01 — Shared Phaser foundation
 
@@ -21,9 +21,11 @@
 
 ## P05-02 — Real AI office state integration
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P05-01 P03-03 P04-03
 - Decisions: 004-D 032 033 034 054 065 068 001
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors; Phase 05 exit confirmed)
+- Evidence: `apps/web/src/office/{ai-office-state,perf-adaptive-render}.ts`, `apps/web/src/components/VirtualOfficeCanvas.tsx`, `tests/integration/p05-02-ai-office-state.integration.test.ts` (17/17 integration suites / 51/51 tests PASS, `PERF-05` adaptive 60/30 FPS + offscreen hysteresis PASS, offline zero fake progress, simulated fixture `[SIM]` labeling, stale event resync, cosmetic-only layout invariance)
 - Relevant specifications: [PRD](../docs/product/PRD.md), [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [USER_FLOWS](../docs/product/USER_FLOWS.md), [EVENT_PROTOCOL](../docs/architecture/EVENT_PROTOCOL.md), [AGENT_ARCHITECTURE](../docs/agents/AGENT_ARCHITECTURE.md), [AGENT_ROLES](../docs/agents/AGENT_ROLES.md), [QUALITY_GATES](../docs/agents/QUALITY_GATES.md), [DESIGN](../docs/design/DESIGN.md), [DESIGN_SYSTEM](../docs/design/DESIGN_SYSTEM.md), [PIXEL_ART_GUIDELINES](../docs/design/PIXEL_ART_GUIDELINES.md), [AI_MANAGEMENT](../docs/design/AI_MANAGEMENT.md), [ACCEPTANCE_CRITERIA](../docs/development/ACCEPTANCE_CRITERIA.md), [AGENT_STATE_MACHINE](../docs/specifications/AGENT_STATE_MACHINE.md), [PERFORMANCE_BUDGET](../docs/specifications/PERFORMANCE_BUDGET.md)
 
 **Implementation scope:** Department layout, agent selection, map actual runner events to work/wait/review/blocked/completed; ambient clearly cosmetic; link panel.

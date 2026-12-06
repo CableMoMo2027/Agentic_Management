@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 IN_PROGRESS (`P05-01` DONE — 20/36 tasks DONE)** (`phaser@4.2.1` client-only foundation independently Tech Lead `APPROVED`; 16/16 integration suites / 46/46 tests PASS; next: `P05-02` Real AI office state integration).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`P05-01..02` both independently Tech Lead `APPROVED`; `phaser@4.2.1` + `PERF-05` adaptive 60/30 FPS + truthful AI office state; 17/17 integration suites / 51/51 tests PASS; **21/36 tasks DONE**; next: `P06-01`).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -9,7 +9,7 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 02 | DONE | `P02-01..04` DONE (`ec41fda`, all 4 independently Tech Lead `APPROVED`; `SB-01..05/07..10`, `SEC-03/06/08/12/15`, `REC-01/02/03/07/10` PASS) |
 | 03 | DONE | `P03-01..04` DONE (`854c7f3`, all 4 independently Tech Lead `APPROVED`; `AC-01/02/03`, `SEC-02/05/07/10/12`, `REC-04/05`, `PERF-08` PASS) |
 | 04 | DONE | `P04-01..03` DONE (`2ae999c`, all 3 independently Tech Lead `APPROVED`; Next.js 16.5.0 + Monaco + xterm.js + `node-pty` + `SEC-16`/`PERF-09` PASS) |
-| 05 | IN_PROGRESS | `P05-01` DONE (`phaser@4.2.1` client-only lifecycle, isolated non-authoritative frame store, Project-Original-MIT assets, modular avatars, readable name tags; 16/16 integration suites / 46/46 tests PASS) |
+| 05 | DONE | `P05-01..02` DONE (both independently Tech Lead `APPROVED`; `phaser@4.2.1`, isolated frame store, Project-Original-MIT assets, `PERF-05` adaptive 60/30 FPS + offscreen pause, truthful runner projection & stale event resync; 17/17 integration suites / 51/51 tests PASS) |
 | 06 | NOT_STARTED | None |
 | 07 | NOT_STARTED | None |
 | 08 | NOT_STARTED | None |
@@ -376,4 +376,21 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `bun run test:integration` -> exit `0` (16/16 suites, 46/46 tests PASS in 38.80s)
   - `bun run test:governance` -> exit `0` (20/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P05-01` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 OS `prefers-reduced-motion` auto-init tracked for `P05-02`). Status: `DONE` (20/36 tasks DONE). Next task: `P05-02` (Real AI office state integration).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P05-01` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 OS `prefers-reduced-motion` auto-init tracked for `P05-02`). Status: `DONE` (20/36 tasks DONE). Committed on `main` at `7be167bf7eacb412d3458e8086a94127cb3fe0c8`.
+
+## Session 2026-12-07 (22) — P05-02 Real AI Office State Integration & Phase 05 Exit (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P05-02`, branch `main`, base commit `7be167bf7eacb412d3458e8086a94127cb3fe0c8`.
+- Actual scope & Decision IDs: Built `apps/web/src/office/ai-office-state.ts` (6 logical roles across 5 adaptable departments, exhaustive `mapTaskStateToOfficeProjection` with offline zero-fake-progress guard, `AiOfficeStateController` enforcing stale workspace/epoch/sequence rejection, sequence-gap `resyncRequired` + `applyAuthoritativeSnapshot`, `[SIM]` simulated fixture labeling, and cosmetic-only `moveDepartmentLayout`/`placeCosmeticFurniture` with `MVP_OFFICE_CUSTOMIZATION_SCOPE`) and `apps/web/src/office/perf-adaptive-render.ts` (`AdaptiveRenderBudgetController` implementing `PERF-05` 60/30 FPS hysteresis, `offscreen_paused` 0 FPS, and p50/p95/droppedFrames telemetry); updated `VirtualOfficeCanvas.tsx` (also closing `P05-01` MINOR-1 via OS `prefers-reduced-motion` auto-init) and `AdaptiveWorkspaceShell.tsx` with department/agent inspector and direct linked panel jump; verified in `tests/integration/p05-02-ai-office-state.integration.test.ts`. Decisions: `004-D 032 033 034 054 065 068 001`.
+- Lockfile digest (`bun.lock` SHA-256): `654796035C56AE6556A8491A695C8684A43CA2D69912C309AC5CC28B57F93A59` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `bun run build` -> exit `0` (7/7 packages)
+  - `bun run --cwd apps/web build:next` -> exit `0` (Next.js 16.5.0 Turbopack compiled in 726ms, static prerender 3/3 in 152ms)
+  - `bun run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 99 files 0 warnings + ESLint browser boundaries passed)
+  - `bun run test` -> exit `0` (6/6 unit tests)
+  - `bun run validate:contracts` -> exit `0`
+  - `bun run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `bun run test:integration` -> exit `0` (17/17 suites, 51/51 tests PASS in 36.26s)
+  - `bun run test:governance` -> exit `0` (21/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P05-02` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 monotonic snapshot sequence guard noted for follow-up; **Phase 05 Exit Confirmed**). Status: `DONE` (**Phase 05 DONE**, 21/36 tasks DONE). Next task: `P06-01` (Phase 06 — Providers, CLI Adapters & Local AI).
