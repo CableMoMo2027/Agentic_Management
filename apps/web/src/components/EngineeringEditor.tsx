@@ -7,6 +7,7 @@ import {
   type LocalTreeEntry,
 } from '../editor-client.js';
 import { useWorkspaceEditorStore, type WorkspaceTaskOption } from '../workspace-store.js';
+import { TerminalAndApprovalsPanel } from './TerminalAndApprovalsPanel.js';
 
 const LazyMonacoEditor = lazy(async () => {
   const mod = await import('@monaco-editor/react');
@@ -141,6 +142,13 @@ export function EngineeringEditor({
           </button>
           <button
             type="button"
+            className={store.viewMode === 'terminal' ? 'ew-tab ew-tab-active' : 'ew-tab'}
+            onClick={() => store.setViewMode('terminal')}
+          >
+            Terminal & Approvals
+          </button>
+          <button
+            type="button"
             className="ew-primary-btn"
             disabled={!store.openFile || !store.isDirty || saving}
             onClick={() => void handleSave()}
@@ -221,7 +229,16 @@ export function EngineeringEditor({
         </aside>
 
         <main className="ew-main">
-          {store.viewMode === 'diff' ? (
+          {store.viewMode === 'terminal' && store.selectedTaskId ? (
+            <TerminalAndApprovalsPanel
+              runnerBaseUrl={runnerBaseUrl}
+              accessToken={accessToken}
+              deviceGrant={deviceGrant}
+              projectId={workspaceId}
+              taskId={store.selectedTaskId}
+              interactiveGrant="read_only"
+            />
+          ) : store.viewMode === 'diff' ? (
             <section className="ew-diff-panel" aria-label="Worktree Unified Diff">
               <div className="ew-file-header">
                 <span>Changed files: {store.diff?.changedFiles.join(', ') || 'none'}</span>

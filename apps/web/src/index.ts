@@ -20,10 +20,14 @@ import {
  */
 export {
   createLocalEditorClient,
+  type LocalApprovalDecisionResult,
   type LocalEditorClientOptions,
   LocalEditorProblemError,
   type LocalFileDocument,
   type LocalFileSaveResult,
+  type LocalPtyOutput,
+  type LocalPtySession,
+  type LocalTaskQualityReport,
   type LocalTreeEntry,
   type LocalWorktreeDiff,
 } from './editor-client.js';

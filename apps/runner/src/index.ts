@@ -113,6 +113,17 @@ export {
   startLocalRunnerServer,
 } from './local-http.js';
 export {
+  getTaskQualityReport,
+  type OpenScopedPtyOptions,
+  type PtyInteractiveGrant,
+  type PtySessionState,
+  type PtyTransportMode,
+  type ScopedPtyOutputSnapshot,
+  type ScopedPtySessionInfo,
+  ScopedPtySessionManager,
+  type TaskQualityReport,
+} from './local-pty-session.js';
+export {
   buildSafePromptContext,
   correctMemoryEntry,
   type DiscoveryItem,

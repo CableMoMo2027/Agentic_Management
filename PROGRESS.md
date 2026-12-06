@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 IN_PROGRESS** (`P04-01` DONE with independent Tech Lead approval & Next.js 16.5.0 + Monaco Editor + scoped runner diff API; next: `P04-02`).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 IN_PROGRESS** (`P04-01` DONE at `1cfb9d7`, `P04-02` DONE with independent Tech Lead approval & real `node-pty` + `@xterm/xterm` + approval inbox; next: `P04-03` — 18/36 tasks DONE).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -8,7 +8,7 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 01 | DONE | `P01-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 4/4 real Postgres 16 suites PASS) |
 | 02 | DONE | `P02-01..04` DONE (`ec41fda`, all 4 independently Tech Lead `APPROVED`; `SB-01..05/07..10`, `SEC-03/06/08/12/15`, `REC-01/02/03/07/10` PASS) |
 | 03 | DONE | `P03-01..04` DONE (`854c7f3`, all 4 independently Tech Lead `APPROVED`; `AC-01/02/03`, `SEC-02/05/07/10/12`, `REC-04/05`, `PERF-08` PASS) |
-| 04 | IN_PROGRESS | `P04-01` DONE (Independent Tech Lead `APPROVED`, Next.js 16.5.0 + Monaco + Zustand + scoped runner editor/diff API; 13/13 integration suites PASS); `P04-02..03` NOT_STARTED |
+| 04 | IN_PROGRESS | `P04-01` (`1cfb9d7`) & `P04-02` DONE (Independent Tech Lead `APPROVED`, Next.js 16.5.0 + Monaco + xterm.js + real `node-pty` + approval inbox; 14/14 integration suites PASS); `P04-03` NOT_STARTED |
 | 05 | NOT_STARTED | None |
 | 06 | NOT_STARTED | None |
 | 07 | NOT_STARTED | None |
@@ -324,4 +324,21 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `npm run test:governance` -> exit `0` (17/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P04-01` working tree (after resolving BLOCKER-1 strict CORS/OPTIONS preflight + MAJOR-1 640 KiB file-save body cap + MINOR-1 dependency-matrix.csv pins) and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (17/36 tasks DONE). Next task: `P04-02` (Terminal and approval UI — xterm.js/node-pty, approval inbox, QA/review report).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P04-01` working tree (after resolving BLOCKER-1 strict CORS/OPTIONS preflight + MAJOR-1 640 KiB file-save body cap + MINOR-1 dependency-matrix.csv pins) and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (17/36 tasks DONE). Committed on `main` at `1cfb9d7b26de8db099ce22883f705da75013b432`.
+
+## Session 2026-12-07 (19) — P04-02 Terminal and Approval UI (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P04-02`, branch `main`, base commit `1cfb9d7b26de8db099ce22883f705da75013b432`.
+- Actual scope & Decision IDs: Installed exact-pinned `node-pty@1.1.0` in `apps/runner` and `@xterm/xterm@6.0.0` in `apps/web` (`"trustedDependencies": []` preserved, 0 postinstall scripts executed, recorded in `validation/dependency-matrix.csv`); implemented `apps/runner/src/local-pty-session.ts` (`ScopedPtySessionManager` with real Windows 11 x64 ConPTY `node-pty@1.1.0`, scrubbed env, `sanitizeToolOutput` secret redaction, truthful `open`/`closed` states + cancel kill; `getTaskQualityReport` fetching real persisted QA `eng.evidence`, `eng.reviews`, `eng.approvals` sequentially under RLS); wired server-side `resolvePtyGrant` (never trusting client body, rejecting write escalation `403 PTY_WRITE_GRANT_DENIED`) and `verifyRemoteE2ee` (default `false` fail-closed `403 REMOTE_E2EE_REQUIRED` even on spoofed client body) into `apps/runner/src/local-http.ts`; built lazy-loaded `@xterm/xterm` + Approval Inbox + QA/Review Report component (`apps/web/src/components/TerminalAndApprovalsPanel.tsx`, with `term?.dispose()` cleanup) integrated into `EngineeringEditor.tsx`; added SQLSTATE `57P03` startup readiness wait in `packages/database/src/migrator.ts`; verified in `tests/integration/p04-02-terminal-approval-ui.integration.test.ts`. Decisions: `012 019 046 048 050 062 064 067 002`.
+- Lockfile digest (`bun.lock` SHA-256): `0CCA37F0981EE5723B65D45CD277BA2AB49E0EBBE5B93516A204B05B3A38D901`.
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm --prefix apps/web run build:next` -> exit `0` (Next.js 16.5.0 Turbopack production build PASS in 1.97s)
+  - `npm run test:integration` -> exit `0` (14/14 suites, 38/38 tests PASS in 51.70s: spoofed `remote_relay` `e2eeVerified: true` rejected `403 REMOTE_E2EE_REQUIRED`; read-only actor write escalation rejected `403 PTY_WRITE_GRANT_DENIED`; read-only typing rejected `403 PTY_READ_ONLY_DENIED`; real `node-pty` command runs with scrubbed host env + output secret redaction + clean cancel -> `closed` rejecting further input `409 PTY_SESSION_CLOSED`; real persisted QA/review report + approval inbox rejecting tampered `actionDigest` `409 APPROVAL_DIGEST_MISMATCH` and approving exact digest; plus Phase 01–03 & `P04-01` regression PASS)
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 88 files 0 warnings + ESLint browser boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `npm run test:governance` -> exit `0` (18/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P04-02` working tree (after resolving BLOCKER-1 server-side `resolvePtyGrant` & `verifyRemoteE2ee` + MINOR-1 xterm `dispose()` cleanup) and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (18/36 tasks DONE). Next task: `P04-03` (Adaptive accessible workspace — final task of Phase 04).

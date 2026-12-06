@@ -26,6 +26,61 @@ export interface LocalWorktreeDiff {
   readonly sourceDigest: string;
 }
 
+export interface LocalPtySession {
+  readonly sessionId: string;
+  readonly taskId: string;
+  readonly interactiveGrant: 'read_only' | 'write';
+  readonly state: 'open' | 'closed' | 'offline';
+  readonly exitCode: number | null;
+}
+
+export interface LocalPtyOutput {
+  readonly sessionId: string;
+  readonly state: 'open' | 'closed' | 'offline';
+  readonly exitCode: number | null;
+  readonly output: string;
+  readonly truncated: boolean;
+}
+
+export interface LocalTaskQualityReport {
+  readonly taskId: string;
+  readonly evidence: readonly {
+    readonly id: string;
+    readonly revision: number;
+    readonly kind: string;
+    readonly digest: string;
+    readonly passed: boolean;
+    readonly createdAt: string;
+  }[];
+  readonly reviews: readonly {
+    readonly id: string;
+    readonly reviewerId: string;
+    readonly revision: number;
+    readonly sourceDigest: string;
+    readonly evidenceDigest: string;
+    readonly outcome: string;
+    readonly findings: Record<string, unknown>;
+    readonly createdAt: string;
+  }[];
+  readonly approvals: readonly {
+    readonly id: string;
+    readonly approverId: string | null;
+    readonly actionDigest: string;
+    readonly revision: number;
+    readonly state: string;
+    readonly expiresAt: string;
+    readonly createdAt: string;
+  }[];
+}
+
+export interface LocalApprovalDecisionResult {
+  readonly id: string;
+  readonly state: 'pending' | 'approved' | 'rejected' | 'expired' | 'revoked';
+  readonly approverId: string | null;
+  readonly actionDigest: string;
+  readonly revision: number;
+}
+
 export interface LocalEditorClientOptions {
   readonly runnerBaseUrl: string;
   readonly getAccessToken: () => string | null;
@@ -113,6 +168,70 @@ export function createLocalEditorClient(options: LocalEditorClientOptions) {
       return requestJson<LocalWorktreeDiff>(`/v1/runner/tasks/${encodeURIComponent(taskId)}/diff`, {
         method: 'GET',
       });
+    },
+
+    async openPty(
+      taskId: string,
+      input: {
+        readonly interactiveGrant: 'read_only' | 'write';
+        readonly transportMode?: 'local_direct' | 'remote_relay';
+        readonly e2eeVerified?: boolean;
+      },
+    ): Promise<LocalPtySession> {
+      return requestJson<LocalPtySession>(`/v1/runner/tasks/${encodeURIComponent(taskId)}/pty`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      });
+    },
+
+    async writePtyInput(sessionId: string, data: string): Promise<{ readonly accepted: boolean }> {
+      return requestJson<{ readonly accepted: boolean }>(
+        `/v1/runner/pty/${encodeURIComponent(sessionId)}/input`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ data }),
+        },
+      );
+    },
+
+    async readPtyOutput(sessionId: string): Promise<LocalPtyOutput> {
+      return requestJson<LocalPtyOutput>(`/v1/runner/pty/${encodeURIComponent(sessionId)}/output`, {
+        method: 'GET',
+      });
+    },
+
+    async cancelPty(sessionId: string): Promise<LocalPtySession> {
+      return requestJson<LocalPtySession>(
+        `/v1/runner/pty/${encodeURIComponent(sessionId)}/cancel`,
+        { method: 'POST' },
+      );
+    },
+
+    async getTaskReport(projectId: string, taskId: string): Promise<LocalTaskQualityReport> {
+      return requestJson<LocalTaskQualityReport>(
+        `/v1/runner/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/report`,
+        { method: 'GET' },
+      );
+    },
+
+    async decideApproval(
+      projectId: string,
+      approvalId: string,
+      input: {
+        readonly expectedActionDigest: string;
+        readonly decision: 'approved' | 'rejected';
+      },
+    ): Promise<LocalApprovalDecisionResult> {
+      return requestJson<LocalApprovalDecisionResult>(
+        `/v1/runner/projects/${encodeURIComponent(projectId)}/approvals/${encodeURIComponent(approvalId)}/decide`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(input),
+        },
+      );
     },
   };
 }

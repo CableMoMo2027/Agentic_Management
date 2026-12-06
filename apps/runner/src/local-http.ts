@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+﻿import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import {
   CreateTaskRequestSchema,
@@ -9,6 +9,7 @@ import {
 } from '@agentic-management/contracts';
 import type { DbActorContext, EngDatabase } from '@agentic-management/database';
 import { createLogger, type Logger } from '@agentic-management/observability';
+import { decideHumanApproval } from './delivery-workflow.js';
 import { verifyDeviceGrant } from './device-trust.js';
 import {
   createDurableTask,
@@ -23,12 +24,25 @@ import {
   readScopedWorktreeFile,
   saveScopedWorktreeFile,
 } from './local-editor-api.js';
+import {
+  getTaskQualityReport,
+  type PtyInteractiveGrant,
+  type PtyTransportMode,
+  ScopedPtySessionManager,
+} from './local-pty-session.js';
 
 export interface LocalRunnerServerOptions {
   readonly db: EngDatabase;
   readonly allowedOrigins: readonly string[];
   readonly verifyBearer: (authorizationHeader: string | undefined) => Promise<DbActorContext>;
   readonly resolveTaskWorktree?: (taskId: string, actor: DbActorContext) => Promise<string | null>;
+  /** Server-side PTY interactive grant resolver (never trusted from client request body). */
+  readonly resolvePtyGrant?: (
+    taskId: string,
+    actor: DbActorContext,
+  ) => Promise<PtyInteractiveGrant | null>;
+  /** Server-side remote E2EE transport verifier (defaults to false / fail-closed). */
+  readonly verifyRemoteE2ee?: (req: IncomingMessage, actor: DbActorContext) => Promise<boolean>;
   readonly logger?: Logger;
 }
 
@@ -108,6 +122,7 @@ export async function startLocalRunnerServer(
 ): Promise<RunningLocalRunnerServer> {
   const logger = options.logger ?? createLogger({ service: 'agentic-runner-http' });
   const allowedOriginSet = new Set(options.allowedOrigins);
+  const ptyManager = new ScopedPtySessionManager();
   let boundPort = 0;
 
   const server = createServer(async (req, res) => {
@@ -437,6 +452,184 @@ export async function startLocalRunnerServer(
         }
       }
 
+      // Route: P04-02 Scoped local PTY, QA/review report & approval endpoints
+      // POST /v1/runner/tasks/:taskId/pty
+      const openPtyMatch = /^\/v1\/runner\/tasks\/([^/]+)\/pty$/.exec(pathname);
+      if (openPtyMatch?.[1] && method === 'POST') {
+        const taskId = UuidSchema.safeParse(openPtyMatch[1]);
+        if (!taskId.success) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:validation-error',
+            title: 'Invalid taskId',
+            status: 400,
+            category: 'permanent',
+            code: 'INVALID_TASK_ID',
+            retriable: false,
+          });
+        }
+        const worktreePath = options.resolveTaskWorktree
+          ? await options.resolveTaskWorktree(taskId.data, actor)
+          : null;
+        if (!worktreePath) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:worktree-denied',
+            title: 'Authorized local worktree not found for PTY',
+            status: 403,
+            category: 'security',
+            code: 'WORKTREE_ACCESS_DENIED',
+            retriable: false,
+          });
+        }
+        const rawBody = (await readJsonBody(req)) as Record<string, unknown>;
+        const requestedGrant: PtyInteractiveGrant =
+          rawBody.interactiveGrant === 'write' ? 'write' : 'read_only';
+        const authorizedGrant: PtyInteractiveGrant | null = options.resolvePtyGrant
+          ? await options.resolvePtyGrant(taskId.data, actor)
+          : 'read_only';
+        if (!authorizedGrant) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:worktree-denied',
+            title: 'Actor is not authorized to attach a PTY to this task',
+            status: 403,
+            category: 'security',
+            code: 'WORKTREE_ACCESS_DENIED',
+            retriable: false,
+          });
+        }
+        if (requestedGrant === 'write' && authorizedGrant !== 'write') {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:pty-write-denied',
+            title: 'Server policy denies interactive write PTY grant for this actor',
+            status: 403,
+            category: 'security',
+            code: 'PTY_WRITE_GRANT_DENIED',
+            retriable: false,
+          });
+        }
+        const transportMode: PtyTransportMode =
+          rawBody.transportMode === 'remote_relay' ? 'remote_relay' : 'local_direct';
+        // Never trust client-supplied e2eeVerified; derive strictly from server-side transport verifier.
+        const serverE2eeVerified =
+          transportMode === 'remote_relay' && options.verifyRemoteE2ee
+            ? await options.verifyRemoteE2ee(req, actor)
+            : false;
+        const session = ptyManager.openSession({
+          taskId: taskId.data,
+          worktreeRoot: worktreePath,
+          principalId: actor.principalId,
+          interactiveGrant: requestedGrant,
+          transportMode,
+          e2eeVerified: serverE2eeVerified,
+        });
+        sendJson(res, 201, session);
+        return;
+      }
+
+      // POST /v1/runner/pty/:sessionId/input | GET /v1/runner/pty/:sessionId/output | POST /v1/runner/pty/:sessionId/cancel
+      const ptyOpMatch = /^\/v1\/runner\/pty\/([^/]+)\/(input|output|cancel)$/.exec(pathname);
+      if (ptyOpMatch?.[1] && ptyOpMatch[2]) {
+        const sessionId = UuidSchema.safeParse(ptyOpMatch[1]);
+        if (!sessionId.success) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:validation-error',
+            title: 'Invalid PTY sessionId',
+            status: 400,
+            category: 'permanent',
+            code: 'INVALID_SESSION_ID',
+            retriable: false,
+          });
+        }
+        const op = ptyOpMatch[2];
+        if (op === 'input' && method === 'POST') {
+          const rawBody = (await readJsonBody(req)) as Record<string, unknown>;
+          if (typeof rawBody.data !== 'string') {
+            throw new RunnerProblemError({
+              type: 'urn:agentic:problem:validation-error',
+              title: 'PTY input requires string data',
+              status: 400,
+              category: 'permanent',
+              code: 'INVALID_PTY_INPUT',
+              retriable: false,
+            });
+          }
+          ptyManager.writeInput(sessionId.data, actor.principalId, rawBody.data);
+          sendJson(res, 202, { accepted: true });
+          return;
+        }
+        if (op === 'output' && method === 'GET') {
+          sendJson(res, 200, ptyManager.readOutput(sessionId.data, actor.principalId));
+          return;
+        }
+        if (op === 'cancel' && method === 'POST') {
+          sendJson(res, 200, ptyManager.cancelSession(sessionId.data, actor.principalId));
+          return;
+        }
+      }
+
+      // GET /v1/runner/projects/:projectId/tasks/:taskId/report
+      const reportMatch = /^\/v1\/runner\/projects\/([^/]+)\/tasks\/([^/]+)\/report$/.exec(
+        pathname,
+      );
+      if (reportMatch?.[1] && reportMatch[2] && method === 'GET') {
+        const projectId = UuidSchema.safeParse(reportMatch[1]);
+        const taskId = UuidSchema.safeParse(reportMatch[2]);
+        if (!projectId.success || !taskId.success) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:validation-error',
+            title: 'Invalid projectId or taskId for report',
+            status: 400,
+            category: 'permanent',
+            code: 'INVALID_REPORT_PARAMS',
+            retriable: false,
+          });
+        }
+        const report = await getTaskQualityReport(options.db, actor, projectId.data, taskId.data);
+        sendJson(res, 200, report);
+        return;
+      }
+
+      // POST /v1/runner/projects/:projectId/approvals/:approvalId/decide
+      const approvalMatch = /^\/v1\/runner\/projects\/([^/]+)\/approvals\/([^/]+)\/decide$/.exec(
+        pathname,
+      );
+      if (approvalMatch?.[1] && approvalMatch[2] && method === 'POST') {
+        const projectId = UuidSchema.safeParse(approvalMatch[1]);
+        const approvalId = UuidSchema.safeParse(approvalMatch[2]);
+        if (!projectId.success || !approvalId.success) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:validation-error',
+            title: 'Invalid projectId or approvalId',
+            status: 400,
+            category: 'permanent',
+            code: 'INVALID_APPROVAL_PARAMS',
+            retriable: false,
+          });
+        }
+        const rawBody = (await readJsonBody(req)) as Record<string, unknown>;
+        if (
+          typeof rawBody.expectedActionDigest !== 'string' ||
+          (rawBody.decision !== 'approved' && rawBody.decision !== 'rejected')
+        ) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:validation-error',
+            title:
+              'Approval decision requires expectedActionDigest and decision (approved|rejected)',
+            status: 400,
+            category: 'permanent',
+            code: 'INVALID_APPROVAL_DECISION',
+            retriable: false,
+          });
+        }
+        const decided = await decideHumanApproval(options.db, actor, {
+          projectId: projectId.data,
+          approvalId: approvalId.data,
+          expectedActionDigest: rawBody.expectedActionDigest,
+          decision: rawBody.decision,
+        });
+        sendJson(res, 200, decided);
+        return;
+      }
+
       throw new RunnerProblemError({
         type: 'urn:agentic:problem:not-found',
         title: 'Route not found',
@@ -483,9 +676,11 @@ export async function startLocalRunnerServer(
     server,
     port: boundPort,
     baseUrl: `http://127.0.0.1:${boundPort}`,
-    close: () =>
-      new Promise<void>((resolveClose, rejectClose) => {
+    close: () => {
+      ptyManager.closeAll();
+      return new Promise<void>((resolveClose, rejectClose) => {
         server.close((err) => (err ? rejectClose(err) : resolveClose()));
-      }),
+      });
+    },
   };
 }

@@ -91,6 +91,22 @@ export async function applyMigrationChain(
   scope: 'local' | 'cloud',
   steps: readonly MigrationStep[],
 ): Promise<MigrationResult> {
+  // Wait briefly if PostgreSQL is still transitioning out of initdb startup (SQLSTATE 57P03).
+  for (let attempt = 1; attempt <= 15; attempt += 1) {
+    try {
+      await adminPool.query('select 1');
+      break;
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      const msg = err instanceof Error ? err.message : '';
+      if (attempt < 15 && (code === '57P03' || /starting up|ECONNRESET/i.test(msg))) {
+        await new Promise((r) => setTimeout(r, 200));
+        continue;
+      }
+      throw err;
+    }
+  }
+
   await adminPool.query(`
     do $$
     begin

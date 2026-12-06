@@ -18,7 +18,7 @@ export interface WorkspaceEditorState {
   readonly isDirty: boolean;
   readonly conflictMessage: string | null;
   readonly diff: LocalWorktreeDiff | null;
-  readonly viewMode: 'code' | 'diff';
+  readonly viewMode: 'code' | 'diff' | 'terminal';
   readonly errorMessage: string | null;
   readonly setWorkspaceContext: (
     workspaceId: string,
@@ -31,7 +31,7 @@ export interface WorkspaceEditorState {
   readonly markSaved: (newDigest: string, diff: LocalWorktreeDiff) => void;
   readonly setConflict: (message: string) => void;
   readonly setDiff: (diff: LocalWorktreeDiff | null) => void;
-  readonly setViewMode: (mode: 'code' | 'diff') => void;
+  readonly setViewMode: (mode: 'code' | 'diff' | 'terminal') => void;
   readonly setError: (message: string | null) => void;
   /**
    * Flushes all workspace-scoped private buffers, file trees, and diffs on workspace switch or sign-out.
@@ -49,7 +49,7 @@ const INITIAL_STATE = {
   isDirty: false,
   conflictMessage: null as string | null,
   diff: null as LocalWorktreeDiff | null,
-  viewMode: 'code' as 'code' | 'diff',
+  viewMode: 'code' as 'code' | 'diff' | 'terminal',
   errorMessage: null as string | null,
 };
 
