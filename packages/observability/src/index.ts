@@ -1,6 +1,8 @@
 import { type Attributes, type Span, trace } from '@opentelemetry/api';
 import pino, { type DestinationStream, type Logger, type LoggerOptions } from 'pino';
 
+export type { Logger };
+
 /**
  * Server-only observability & redaction baseline (P00-02).
  * Forbidden from browser imports (enforced by eslint.config.mjs).

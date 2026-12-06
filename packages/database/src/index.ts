@@ -1,11 +1,27 @@
 /**
- * Privileged server-only database boundary scaffold (P00-01).
- * Drizzle schemas and custom SQL migrations (RLS/triggers/xid8) are implemented in P01-01/P01-04.
- * Strictly forbidden from apps/web imports.
+ * Privileged server-only database boundary (P01-01).
+ * Strictly forbidden from apps/web and packages/contracts imports (enforced by eslint.config.mjs).
  */
-export interface DbActorContext {
-  readonly principalId: string;
-  readonly issuer: string;
-}
-
 export const DATABASE_SCHEMAS = ['collab', 'eng'] as const;
+
+export { and, asc, eq, sql } from 'drizzle-orm';
+
+export {
+  createEngDb,
+  createPgPool,
+  type DbActorContext,
+  type EngDatabase,
+  type EngTransaction,
+  withActorTransaction,
+} from './client.js';
+export {
+  auditEvents,
+  engSchema,
+  engTables,
+  idempotencyKeys,
+  principals,
+  projectMembers,
+  projects,
+  workspaceMembers,
+  workspaces,
+} from './schema/eng.js';

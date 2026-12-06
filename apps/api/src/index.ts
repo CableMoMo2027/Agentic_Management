@@ -2,16 +2,17 @@ import { parseServerEnv } from '@agentic-management/config';
 import { type Problem, ProblemSchema } from '@agentic-management/contracts';
 import { DATABASE_SCHEMAS } from '@agentic-management/database';
 
-/**
- * SCAFFOLD PLACEHOLDER (P00-01) — not production API.
- * NestJS + Fastify core + Office Host (Socket.IO / LiveKit) are wired in P01-01/P07-01.
- */
-export const API_SCAFFOLD_STATUS = 'SCAFFOLD_NOT_PRODUCTION' as const;
+export { type CreateApiAppOptions, createApiApp } from './app.js';
+export {
+  type AuthenticatedPrincipal,
+  type JwtAuthConfig,
+  verifyBearerJwt,
+} from './auth.js';
+export { ProblemException, ProblemExceptionFilter } from './problem.js';
 
-export function describeApiScaffold() {
+export function describeApiRuntime() {
   const env = parseServerEnv(process.env);
   return {
-    status: API_SCAFFOLD_STATUS,
     mode: env.DEPLOYMENT_MODE,
     schemas: DATABASE_SCHEMAS,
   };

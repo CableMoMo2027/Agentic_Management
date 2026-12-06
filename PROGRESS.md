@@ -1,11 +1,11 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`P00-01`, `P00-02`, `P00-03`, `P00-04` all independently Tech Lead `APPROVED`). Ready to begin **Phase 01 — Core Infrastructure & Security (`P01-01`)**.
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`); **Phase 01 IN_PROGRESS** (`P01-01` DONE with independent Tech Lead approval & real PostgreSQL 16 `SEC-04` verification; next: `P01-02`).
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
-| 01 | NOT_STARTED | None |
+| 01 | IN_PROGRESS | `P01-01` DONE (Independent Tech Lead `APPROVED`, real Postgres 16 `SEC-04` PASS); `P01-02..04` NOT_STARTED |
 | 02 | NOT_STARTED | None |
 | 03 | NOT_STARTED | None |
 | 04 | NOT_STARTED | None |
@@ -115,4 +115,21 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates passed, including deliberately invalid OpenAPI 3.1 and invalid AsyncAPI 3.0 fixtures)
   - `uv run validation/validate_documents.py` -> exit `0`
 - Tests not run & why: Live HTTP/WebSocket endpoint contract tests (no application runtime endpoints exist yet; deferred to Phase 01+).
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P00-04` files, codegen output, and CI gates and issued `VERDICT: APPROVED` (0 blockers, 0 majors). Status: `DONE`. **Phase 00 complete (4/4 tasks DONE, 4/36 total).** Next task: `P01-01` (Authenticated workspace vertical slice — Auth, Drizzle, RLS, `SEC-04`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P00-04` files, codegen output, and CI gates and issued `VERDICT: APPROVED` (0 blockers, 0 majors). Status: `DONE`. Committed on `main` at `b7662821e75336e7f40a59d9f2bb846df5e37785`.
+
+## Session 2026-12-06 (6) — P01-01 Authenticated Workspace Vertical Slice (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-06 (Asia/Bangkok), Antigravity coding agent, `P01-01`, branch `main`, base commit `b7662821e75336e7f40a59d9f2bb846df5e37785`.
+- Actual scope & Decision IDs: Implemented Drizzle ORM `eng` schema (`packages/database/src/schema/eng.ts`), transaction-scoped `withActorTransaction` (`SET LOCAL`), and least-privilege `NOBYPASSRLS` runtime role + fail-closed non-recursive RLS migration (`packages/database/src/migrations/001_p01_01_rls_and_roles.sql`); NestJS + Fastify core (`apps/api`) with `jose` JWT Auth Guard (`issuer`/`audience`/`exp`), RFC 9457 `ProblemExceptionFilter`, scoped `Idempotency-Key` enforcement, and `/v1/workspaces`, `/v1/workspaces/:workspaceId/projects`, `/v1/projects` endpoints; browser-safe typed client (`apps/web/src/index.ts`); and real PostgreSQL 16 Testcontainers integration suite (`tests/integration/p01-01-sec04.integration.test.ts`). Decisions: `004-B 004-C 020 028 037 040 042 049 063 066`.
+- Lockfile digest (`bun.lock` SHA-256) & exact pins: `C81F8C96B5AEE3C47F11CC40E676A135E685B532D928736295C254498E1E28F7`; `drizzle-orm@0.45.4`, `pg@8.23.1`, `@types/pg@8.23.1`, `@nestjs/{core,common,platform-fastify}@12.6.3`, `fastify@5.12.8`, `reflect-metadata@0.2.2`, `rxjs@7.8.2`, `jose@6.3.0`; `"trustedDependencies": []` preserved (0 new untrusted scripts).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm run test:integration` -> exit `0` (`tests/integration/p01-01-sec04.integration.test.ts` 2/2 PASS in 3.23s on real `postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d`: invalid/expired/wrong-issuer/wrong-audience JWT denied `401` + redacted logs; Alice/Bob/office-only Charlie isolated; non-owner workspace member Dave denied project creation `403` and direct SQL `project_members` self-escalation rejected with PG `42501` RLS violation; direct SQL fail-closed 0 rows; `max: 1` pool sequential zero-leak; append-only `eng.audit_events` `UPDATE`/`DELETE` denied; `Idempotency-Key` replay `201` + mismatch `409`; ephemeral runtime password outside committed SQL)
+  - `bun install --frozen-lockfile` -> exit `0`
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 45 files 0 warnings + ESLint boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0` (Redocly + AsyncAPI + zero drift)
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- Tests not run & why: Live GoTrue/Supabase Auth HTTP container (HS256 JWT issuance/verification exercised directly via RFC 7519 tokens; full GoTrue/cloud admission wired in `P01-03`/`P01-04`); Next.js browser UI shell (wired in `P04-01`/`P04-03`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P01-01` working tree and issued `VERDICT: APPROVED` (all BLOCKER-1..2, MAJOR-1, MINOR-1 resolved). Status: `DONE` (5/36 tasks DONE). Next task: `P01-02` (Local device trust, runner registration/consent, lease epoch, durable task/journal/checkpoint baseline, `SEC-01`, `SEC-14`).

@@ -49,6 +49,53 @@ export const ProblemSchema = z
   })
   .strict();
 
+export const IdempotencyKeySchema = z
+  .string()
+  .min(8)
+  .max(128)
+  .regex(/^[A-Za-z0-9._:-]+$/);
+
+export const WorkspaceKindSchema = z.enum(['personal', 'shared']);
+
+export const CreateWorkspaceRequestSchema = z
+  .object({
+    name: z.string().trim().min(1).max(128),
+    kind: WorkspaceKindSchema,
+  })
+  .strict();
+
+export const WorkspaceSummarySchema = z
+  .object({
+    id: UuidSchema,
+    ownerId: UuidSchema,
+    kind: WorkspaceKindSchema,
+    name: z.string().min(1).max(128),
+    createdAt: z.string(),
+  })
+  .strict();
+
+export const CreateProjectRequestSchema = z
+  .object({
+    workspaceId: UuidSchema,
+    name: z.string().trim().min(1).max(128),
+  })
+  .strict();
+
+export const ProjectSummarySchema = z
+  .object({
+    id: UuidSchema,
+    workspaceId: UuidSchema,
+    name: z.string().min(1).max(128),
+    hasRepository: z.boolean(),
+    revision: z.number().int().min(0),
+    createdAt: z.string(),
+  })
+  .strict();
+
 export type TaskState = z.infer<typeof TaskStateSchema>;
 export type Problem = z.infer<typeof ProblemSchema>;
+export type CreateWorkspaceRequest = z.infer<typeof CreateWorkspaceRequestSchema>;
+export type WorkspaceSummary = z.infer<typeof WorkspaceSummarySchema>;
+export type CreateProjectRequest = z.infer<typeof CreateProjectRequestSchema>;
+export type ProjectSummary = z.infer<typeof ProjectSummarySchema>;
 export type * as OpenApiContract from './generated/openapi.types.js';

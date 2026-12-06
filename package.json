@@ -23,6 +23,7 @@
     "lint:boundaries": "node ./node_modules/eslint/bin/eslint.js apps packages",
     "lint": "node ./scripts/run-all-lint.mjs",
     "test": "node ./node_modules/vitest/vitest.mjs run",
+    "test:integration": "node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts",
     "test:boundaries": "node ./scripts/test-boundary-negative.mjs",
     "test:governance": "node ./scripts/check-task-governance.mjs",
     "test:ci-gates": "node ./scripts/test-ci-gates.mjs",

@@ -1,12 +1,115 @@
-import { type TaskState, TaskStateSchema } from '@agentic-management/contracts';
+import {
+  type CreateProjectRequest,
+  CreateProjectRequestSchema,
+  type CreateWorkspaceRequest,
+  CreateWorkspaceRequestSchema,
+  IdempotencyKeySchema,
+  type Problem,
+  ProblemSchema,
+  type ProjectSummary,
+  ProjectSummarySchema,
+  type TaskState,
+  TaskStateSchema,
+  type WorkspaceSummary,
+  WorkspaceSummarySchema,
+} from '@agentic-management/contracts';
 
 /**
- * SCAFFOLD PLACEHOLDER (P00-01) — not production UI.
- * Next.js App Router + React + Tailwind + shadcn/ui + Phaser are wired in P01-01/P04/P05.
- * Browser boundary: may import browser-safe contracts/ui/game only.
+ * Browser-safe workspace API client (P01-01).
+ * Strictly imports only browser-safe `@agentic-management/contracts` (enforced by eslint.config.mjs).
  */
-export const WEB_SCAFFOLD_STATUS = 'SCAFFOLD_NOT_PRODUCTION' as const;
+export interface WorkspaceClientOptions {
+  readonly baseUrl: string;
+  readonly getAccessToken: () => string | null;
+  readonly fetchImpl?: typeof fetch;
+}
+
+export class ApiProblemError extends Error {
+  readonly problem: Problem;
+
+  constructor(problem: Problem) {
+    super(`${problem.code}: ${problem.title}`);
+    this.name = 'ApiProblemError';
+    this.problem = problem;
+  }
+}
 
 export function parseTaskStateForUi(raw: unknown): TaskState {
   return TaskStateSchema.parse(raw);
+}
+
+export function createWorkspaceApiClient(options: WorkspaceClientOptions) {
+  const fetchFn = options.fetchImpl ?? fetch;
+
+  async function requestJson(path: string, init: RequestInit): Promise<unknown> {
+    const token = options.getAccessToken();
+    const headers = new Headers(init.headers);
+    headers.set('accept', 'application/json');
+    if (token) {
+      headers.set('authorization', `Bearer ${token}`);
+    }
+
+    const res = await fetchFn(`${options.baseUrl.replace(/\/$/, '')}${path}`, {
+      ...init,
+      headers,
+    });
+    const payload: unknown = await res.json();
+    if (!res.ok) {
+      throw new ApiProblemError(ProblemSchema.parse(payload));
+    }
+    return payload;
+  }
+
+  return {
+    async listWorkspaces(): Promise<WorkspaceSummary[]> {
+      const data = (await requestJson('/v1/workspaces', { method: 'GET' })) as {
+        items: unknown[];
+      };
+      return data.items.map((item) => WorkspaceSummarySchema.parse(item));
+    },
+
+    async createWorkspace(
+      input: CreateWorkspaceRequest,
+      idempotencyKey: string,
+    ): Promise<WorkspaceSummary> {
+      const body = CreateWorkspaceRequestSchema.parse(input);
+      const key = IdempotencyKeySchema.parse(idempotencyKey);
+      const data = await requestJson('/v1/workspaces', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'idempotency-key': key,
+        },
+        body: JSON.stringify(body),
+      });
+      return WorkspaceSummarySchema.parse(data);
+    },
+
+    async listProjects(workspaceId: string): Promise<ProjectSummary[]> {
+      const data = (await requestJson(
+        `/v1/workspaces/${encodeURIComponent(workspaceId)}/projects`,
+        {
+          method: 'GET',
+        },
+      )) as { items: unknown[] };
+      return data.items.map((item) => ProjectSummarySchema.parse(item));
+    },
+
+    async createProject(
+      input: CreateProjectRequest,
+      idempotencyKey: string,
+    ): Promise<ProjectSummary> {
+      const body = CreateProjectRequestSchema.parse(input);
+      const key = IdempotencyKeySchema.parse(idempotencyKey);
+      const data = await requestJson('/v1/projects', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'idempotency-key': key,
+        },
+        body: JSON.stringify(body),
+      });
+      return ProjectSummarySchema.parse(data);
+    },
+  };
 }
