@@ -1,12 +1,12 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 IN_PROGRESS** (`P02-01` DONE with independent Tech Lead approval & real Docker/Git/Egress `SB-01..05, 07..10, SEC-06/08/15` PASS; next: `P02-02`).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 IN_PROGRESS** (`P02-01` DONE at `6986595`, `P02-02` DONE with independent Tech Lead approval & `REC-01` verification; next: `P02-03`).
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
 | 01 | DONE | `P01-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 4/4 real Postgres 16 suites PASS) |
-| 02 | IN_PROGRESS | `P02-01` DONE (Independent Tech Lead `APPROVED`, `SB-01..05, 07..10, SEC-06/08/15` PASS); `P02-02..04` NOT_STARTED |
+| 02 | IN_PROGRESS | `P02-01` (`6986595`) & `P02-02` DONE (Independent Tech Lead `APPROVED`, `REC-01` PASS); `P02-03..04` NOT_STARTED |
 | 03 | NOT_STARTED | None |
 | 04 | NOT_STARTED | None |
 | 05 | NOT_STARTED | None |
@@ -194,4 +194,21 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run validate:contracts` -> exit `0`
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P02-01` modules and real Docker/Git/Egress integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1/2 tracked for `P02-04`/Phase 06 hardening). Status: `DONE` (9/36 tasks DONE). Next task: `P02-02` (Native model-to-tool slice — Vercel AI SDK Core, deterministic fixture + authorized provider path, structured validated tool loop, budget & cancel, `REC-01`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P02-01` modules and real Docker/Git/Egress integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1/2 tracked for `P02-04`/Phase 06 hardening). Status: `DONE` (9/36 tasks DONE). Committed on `main` at `698659588c34561180918fa39f4db5e23e981e3e`.
+
+## Session 2026-12-07 (11) — P02-02 Native Model-to-Tool Slice (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P02-02`, branch `main`, base commit `698659588c34561180918fa39f4db5e23e981e3e`.
+- Actual scope & Decision IDs: Installed exact-pinned `ai@7.1.1` (Vercel AI SDK Core) in `apps/runner`; added `ModelProviderKindSchema`, `ModelUsageSchema`, and `AgentToolCallSchema` in `packages/contracts`; implemented `apps/runner/src/model-adapter.ts` (`assertProviderAuthorized` blocking unauthorized external fallback, `createOpenAiCompatibleProvider` with `REC-01` `Retry-After` + exponential backoff + jitter + `AbortSignal`, and explicitly labeled `createDeterministicFixtureProvider`) and `apps/runner/src/agent-tool-loop.ts` (Zod-validated tool loop through `policy-broker.ts`, pre-call token/step budget & cancel checks, real scoped `file_read`/`file_write`/`run_test` + hardened Git diff/digest); verified in `tests/integration/p02-02-model-tool-loop.integration.test.ts`. Decisions: `007 007-A 007-B 017 018 041 047 055 062 064 069`.
+- Lockfile digest (`bun.lock` SHA-256): `3E6AFCF75897AFC10224A986E554486DE0376E28AA771B9937426D7FD5B20026`; `"trustedDependencies": []` preserved (0 new untrusted scripts).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm run test:integration` -> exit `0` (6/6 suites, 13/13 tests PASS in 17.67s: real small task produces verified Git diff + passing `node --test` via deterministic fixture; forbidden `host_shell` & traversal `../escape.txt` denied; token budget cutoff & `AbortSignal` cancel verified; unauthorized external fallback denied `403 UNAUTHORIZED_PROVIDER_FALLBACK`; `REC-01` transient `429 Retry-After` + `503` recovered in 3 attempts on local HTTP OpenAI-compatible server with exact token accounting; plus `P01-01..04` & `P02-01` regression PASS)
+  - `bun install --frozen-lockfile` -> exit `0`
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 64 files 0 warnings + ESLint boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- Tests not run & why: External commercial provider API calls (OpenAI/Anthropic/Gemini/OpenRouter require Owner BYOK keys; explicitly distinguished as `deterministic-fixture` vs local HTTP OpenAI-compatible server, no fabricated live cloud provider claims; full 5-provider live matrix scheduled in `P06-01`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P02-02` working tree and issued `VERDICT: APPROVED` (BLOCKER-1 scrubbed `run_test` env + MINOR-1/2 resolved). Status: `DONE` (10/36 tasks DONE). Next task: `P02-03` (Checkpoint and reviewed delivery — QA evidence, independent Tech Lead review gate, stale review invalidation, `SEC-03/12`, `REC-02/03/07`).

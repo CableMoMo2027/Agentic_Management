@@ -19,7 +19,7 @@
 
 ## P02-02 — Native model-to-tool slice
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P02-01
 - Decisions: 007 007-A 007-B 017 018 041 047 055 062 064 069
 - Relevant specifications: [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [USER_STORIES](../docs/product/USER_STORIES.md), [USER_FLOWS](../docs/product/USER_FLOWS.md), [SYSTEM_ARCHITECTURE](../docs/architecture/SYSTEM_ARCHITECTURE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [REPOSITORY_STRUCTURE](../docs/architecture/REPOSITORY_STRUCTURE.md), [AGENT_ARCHITECTURE](../docs/agents/AGENT_ARCHITECTURE.md), [ORCHESTRATION](../docs/agents/ORCHESTRATION.md), [MODEL_ROUTING](../docs/agents/MODEL_ROUTING.md), [CODING_ADAPTERS](../docs/agents/CODING_ADAPTERS.md), [MEMORY_SYSTEM](../docs/agents/MEMORY_SYSTEM.md), [SANDBOX_POLICY](../docs/security/SANDBOX_POLICY.md), [DATA_PRIVACY](../docs/security/DATA_PRIVACY.md), [CODING_STANDARDS](../docs/development/CODING_STANDARDS.md), [ACCEPTANCE_CRITERIA](../docs/development/ACCEPTANCE_CRITERIA.md), [DEPENDENCY_COMPATIBILITY](../docs/specifications/DEPENDENCY_COMPATIBILITY.md), [ERROR_HANDLING](../docs/specifications/ERROR_HANDLING.md)

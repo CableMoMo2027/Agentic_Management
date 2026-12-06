@@ -230,6 +230,54 @@ export const SignedAccountLinkProofSchema = z
   })
   .strict();
 
+export const ModelProviderKindSchema = z.enum([
+  'openai',
+  'anthropic',
+  'gemini',
+  'openrouter',
+  'local-openai-compatible',
+  'deterministic-fixture',
+]);
+
+export const ModelUsageSchema = z
+  .object({
+    promptTokens: z.number().int().min(0),
+    completionTokens: z.number().int().min(0),
+    totalTokens: z.number().int().min(0),
+  })
+  .strict();
+
+export const AgentToolCallSchema = z.discriminatedUnion('tool', [
+  z
+    .object({
+      tool: z.literal('file_read'),
+      path: z.string().min(1).max(512),
+    })
+    .strict(),
+  z
+    .object({
+      tool: z.literal('file_write'),
+      path: z.string().min(1).max(512),
+      content: z.string().max(256 * 1024),
+    })
+    .strict(),
+  z
+    .object({
+      tool: z.literal('run_test'),
+      testFile: z.string().min(1).max(512),
+    })
+    .strict(),
+  z
+    .object({
+      tool: z.literal('finish'),
+      summary: z.string().min(1).max(2000),
+    })
+    .strict(),
+]);
+
+export type ModelProviderKind = z.infer<typeof ModelProviderKindSchema>;
+export type ModelUsage = z.infer<typeof ModelUsageSchema>;
+export type AgentToolCall = z.infer<typeof AgentToolCallSchema>;
 export type AllowedStatusProjectionSummary = z.infer<typeof AllowedStatusProjectionSummarySchema>;
 export type PublishStatusProjectionRequest = z.infer<typeof PublishStatusProjectionRequestSchema>;
 export type AccountLinkChallenge = z.infer<typeof AccountLinkChallengeSchema>;

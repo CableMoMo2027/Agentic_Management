@@ -11,6 +11,7 @@
     "@agentic-management/config": "workspace:*",
     "@agentic-management/contracts": "workspace:*",
     "@agentic-management/database": "workspace:*",
-    "@agentic-management/observability": "workspace:*"
+    "@agentic-management/observability": "workspace:*",
+    "ai": "7.1.1"
   }
 }

@@ -3,6 +3,12 @@ import { TaskStateSchema } from '@agentic-management/contracts';
 import { DATABASE_SCHEMAS } from '@agentic-management/database';
 
 export {
+  type AgentRunResult,
+  type AgentToolLoopOptions,
+  runAgentToolLoop,
+  type ToolAuditEntry,
+} from './agent-tool-loop.js';
+export {
   type DeviceGrantPayload,
   type DeviceKeyPair,
   generateDeviceKeyPair,
@@ -51,6 +57,18 @@ export {
   type RunningLocalRunnerServer,
   startLocalRunnerServer,
 } from './local-http.js';
+export {
+  assertProviderAuthorized,
+  createDeterministicFixtureProvider,
+  createOpenAiCompatibleProvider,
+  type DeterministicFixtureStep,
+  type ModelAdapter,
+  type ModelEvidenceKind,
+  type ModelTurnInput,
+  type ModelTurnOutput,
+  type OpenAiCompatibleProviderOptions,
+  type ProviderAuthorizationPolicy,
+} from './model-adapter.js';
 export {
   authorizeToolInvocation,
   resolveScopedPath,
