@@ -8,6 +8,14 @@ export {
   type JwtAuthConfig,
   verifyBearerJwt,
 } from './auth.js';
+export {
+  AccountLinkService,
+  type LinkedAccountRecord,
+  publishAllowedCloudProjection,
+  readSharedProjectStatus,
+  type SharedProjectStatusResult,
+  signAccountLinkChallenge,
+} from './cloud-admission.js';
 export { ProblemException, ProblemExceptionFilter } from './problem.js';
 
 export function describeApiRuntime() {

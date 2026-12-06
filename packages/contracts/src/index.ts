@@ -158,6 +158,82 @@ export const DeviceGrantPayloadSchema = z
   })
   .strict();
 
+export const AgentRoleSchema = z.enum([
+  'pm',
+  'tech_lead',
+  'ux_ui',
+  'frontend',
+  'backend',
+  'qa',
+  'specialist',
+]);
+
+const FORBIDDEN_CLOUD_METADATA_PATTERNS: readonly RegExp[] = [
+  /[A-Za-z]:\\/,
+  /(^|\s)\/(Users|home|var|etc|root|opt|tmp)\//i,
+  /\bsk-[A-Za-z0-9_-]{8,}\b/,
+  /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/i,
+  /\bgh[pousr]_[A-Za-z0-9_]{12,}\b/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,
+  /\bpostgres(?:ql)?:\/\//i,
+  /[\r\n]/,
+];
+
+export const SafeCloudLabelSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .refine(
+    (val) => !FORBIDDEN_CLOUD_METADATA_PATTERNS.some((pattern) => pattern.test(val)),
+    'Cloud metadata label must not contain local paths, secrets, or multiline logs',
+  );
+
+export const AllowedStatusProjectionSummarySchema = z
+  .object({
+    taskState: TaskStateSchema,
+    activeAgentRole: z.union([AgentRoleSchema, z.literal('none')]),
+    label: SafeCloudLabelSchema,
+    updatedAt: z.string().min(1).max(64),
+  })
+  .strict();
+
+export const PublishStatusProjectionRequestSchema = z
+  .object({
+    projectId: UuidSchema,
+    aggregateId: UuidSchema,
+    authorityEpoch: z.number().int().min(1),
+    sequence: z.number().int().min(0),
+    summary: AllowedStatusProjectionSummarySchema,
+  })
+  .strict();
+
+export const AccountLinkChallengeSchema = z
+  .object({
+    jti: UuidSchema,
+    linkNonce: z.string().min(16).max(128),
+    cloudProfileId: UuidSchema,
+    cloudIssuer: z.string().min(1),
+    exp: z.number().int().positive(),
+  })
+  .strict();
+
+export const SignedAccountLinkProofSchema = z
+  .object({
+    jti: UuidSchema,
+    linkNonce: z.string().min(16).max(128),
+    localPrincipalId: UuidSchema,
+    localIssuer: z.string().min(1),
+    devicePublicKeyPem: z.string().min(32),
+    signature: z.string().min(16),
+  })
+  .strict();
+
+export type AllowedStatusProjectionSummary = z.infer<typeof AllowedStatusProjectionSummarySchema>;
+export type PublishStatusProjectionRequest = z.infer<typeof PublishStatusProjectionRequestSchema>;
+export type AccountLinkChallenge = z.infer<typeof AccountLinkChallengeSchema>;
+export type SignedAccountLinkProof = z.infer<typeof SignedAccountLinkProofSchema>;
 export type DeviceGrantPayload = z.infer<typeof DeviceGrantPayloadSchema>;
 export type TaskState = z.infer<typeof TaskStateSchema>;
 export type Problem = z.infer<typeof ProblemSchema>;

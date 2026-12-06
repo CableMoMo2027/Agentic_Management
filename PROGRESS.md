@@ -1,11 +1,11 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`); **Phase 01 IN_PROGRESS** (`P01-01` DONE at `051289a`; `P01-02` DONE with independent Tech Lead approval & real Postgres 16 `SEC-01` + `SEC-14` verification; next: `P01-03`).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`); **Phase 01 IN_PROGRESS** (`P01-01`..`P01-03` DONE with independent Tech Lead approval; next: `P01-04` Phase 01 exit verification).
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
-| 01 | IN_PROGRESS | `P01-01` & `P01-02` DONE (Independent Tech Lead `APPROVED`, `SEC-01`/`SEC-04`/`SEC-14` PASS); `P01-03..04` NOT_STARTED |
+| 01 | IN_PROGRESS | `P01-01..03` DONE (Independent Tech Lead `APPROVED`); `P01-04` NOT_STARTED |
 | 02 | NOT_STARTED | None |
 | 03 | NOT_STARTED | None |
 | 04 | NOT_STARTED | None |
@@ -149,4 +149,19 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `uv run validation/validate_documents.py` -> exit `0`
 - Tests not run & why: Remote relay / E2EE transport (`P08-02`), Docker sandbox execution (`P02-01`), and cloud selective sync (`P01-03`/`P08-01`).
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P01-02` working tree and issued `VERDICT: APPROVED` (all BLOCKER-1, MAJOR-1..2, MINOR-1 resolved). Status: `DONE` (6/36 tasks DONE). Next task: `P01-03` (Shared cloud admission and data boundary).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P01-02` working tree and issued `VERDICT: APPROVED` (all BLOCKER-1, MAJOR-1..2, MINOR-1 resolved). Status: `DONE` (6/36 tasks DONE). Committed on `main` at `8cb49b3301cbc7471af18fdf95392d4123f95fed`.
+
+## Session 2026-12-07 (8) — P01-03 Shared Cloud Admission & Data Boundary (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P01-03`, branch `main`, base commit `8cb49b3301cbc7471af18fdf95392d4123f95fed`.
+- Actual scope & Decision IDs: Added Drizzle `collab` schema (`packages/database/src/schema/collab.ts`), separate `withCollabActorTransaction` (`SET LOCAL app.profile_id`), and custom SQL migration (`packages/database/src/migrations/003_p01_03_collab_admission_rls.sql`) with separate `NOLOGIN NOBYPASSRLS` role `agentic_collab_runtime` and `collab.has_active_project_grant` RLS (never derived from `collab.office_memberships`); added strict cloud metadata allowlist (`AllowedStatusProjectionSummarySchema`, `SafeCloudLabelSchema`, rejecting private repo paths, API keys, JWTs, DB URLs, multiline logs, and non-allowlisted fields) and Ed25519 challenge-response account linking schemas in `packages/contracts`; implemented `AccountLinkService`, `publishAllowedCloudProjection` (with monotonic `(authority_epoch, sequence)` upsert guard), and `readSharedProjectStatus` (graceful `{ availability: 'unavailable', stale: true }` outage handling) in `apps/api/src/cloud-admission.ts`; verified on real PostgreSQL 16 (`tests/integration/p01-03-cloud-boundary.integration.test.ts`). Decisions: `008 009 020 021 042 049 063 064`.
+- Lockfile digest (`bun.lock` SHA-256): `9707123736AB5A1A2D39433330A58C742452094245EB52B0B24AA00B120B7B2F` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm run test:integration` -> exit `0` (3/3 suites, 5/5 tests PASS in 8.82s on real Postgres 16: Ed25519 challenge-response account linking + single-use `jti` replay rejection + shared-issuer rejection; 4 disallowed private metadata payloads rejected `400 DISALLOWED_CLOUD_METADATA` with 0 rows written; monotonic `(1, 5)` vs stale `(1, 3)` guard; office-only & ungranted cloud user denied `403 PROJECT_GRANT_REQUIRED` + 0 direct SQL rows; cloud outage returns `{ availability: 'unavailable', stale: true }`; plus `P01-01`/`P01-02` regression PASS)
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 54 files 0 warnings + ESLint boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P01-03` files and real Postgres 16 integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors). Status: `DONE` (7/36 tasks DONE). Next task: `P01-04` (Verify schema, RLS and ownership — `prevent_self_review` trigger, separate instances fresh/upgrade migrations, backup/restore fixture, Phase 01 exit).
