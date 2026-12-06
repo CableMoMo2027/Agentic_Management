@@ -1,12 +1,12 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`) and **Phase 01 DONE** (`P01-01..04` all independently Tech Lead `APPROVED`, 8/36 tasks DONE). Ready to begin **Phase 02 — Local Runner & Single Agent (`P02-01`)**.
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 IN_PROGRESS** (`P02-01` DONE with independent Tech Lead approval & real Docker/Git/Egress `SB-01..05, 07..10, SEC-06/08/15` PASS; next: `P02-02`).
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
 | 01 | DONE | `P01-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 4/4 real Postgres 16 suites PASS) |
-| 02 | NOT_STARTED | None |
+| 02 | IN_PROGRESS | `P02-01` DONE (Independent Tech Lead `APPROVED`, `SB-01..05, 07..10, SEC-06/08/15` PASS); `P02-02..04` NOT_STARTED |
 | 03 | NOT_STARTED | None |
 | 04 | NOT_STARTED | None |
 | 05 | NOT_STARTED | None |
@@ -179,4 +179,19 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run validate:contracts` -> exit `0`
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P01-04` files and real Postgres 16 integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors). Status: `DONE`. **Phase 01 complete (4/4 tasks DONE, 8/36 total).** Next task: `P02-01` (Hardened local execution & Git — policy broker, Docker sandbox, scoped worktree, `SB-01..05/07/08`, `SEC-06/08`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P01-04` files and real Postgres 16 integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors). Status: `DONE`. Committed on `main` at `14c0fa28fb41b44aa16f0384ab890b08e17987e9`.
+
+## Session 2026-12-07 (10) — P02-01 Hardened Local Execution & Git (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P02-01`, branch `main`, base commit `14c0fa28fb41b44aa16f0384ab890b08e17987e9`.
+- Actual scope & Decision IDs: Implemented risk-based tool policy broker & scoped path canonicalizer (`apps/runner/src/policy-broker.ts`), hardened runner-brokered Git & isolated worktree manager (`apps/runner/src/git-worktree.ts`), Runner-Owned Controlled Egress Gateway with SSRF/IPv4-mapped IPv6 blocking & Tier 1 BYOK Secret-Injecting Proxy (`apps/runner/src/egress-gateway.ts`), and ephemeral hardened Docker sandbox runner (`apps/runner/src/docker-sandbox.ts`); verified on real Docker 29.4.3 + Git (`tests/integration/p02-01-sandbox-git.integration.test.ts`). Decisions: `010 011 012 013 016 041 048 066 067 068`.
+- Lockfile digest (`bun.lock` SHA-256): `9707123736AB5A1A2D39433330A58C742452094245EB52B0B24AA00B120B7B2F` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm run test:integration` -> exit `0` (5/5 suites, 10/10 tests PASS in 15.55s: `SB-01` traversal/symlink/ADS/reserved-name/.git denied; `SB-02` unavailable `enhanced` gVisor runtime fails closed `UNSUPPORTED_RUNTIME`; `SB-03`/`SB-08` real container `UID=65532`, read-only rootfs/workspace, no `docker.sock`, no inherited host secret env; `SB-04`/`SB-07` `AbortSignal` kills container + child processes with 0 lingering containers; `SB-05`/`SB-10`/`SEC-15` SSRF/metadata/IPv4-mapped IPv6 blocked, Tier 1 Secret-Injecting Proxy injects real key outside container & cuts off at `429 BUDGET_EXHAUSTED`; `SB-09` malicious `.git/config` `fsmonitor` ignored, dirty user edits preserved, `.gitmodules` diff rejected; `SEC-06`/`SEC-08` forbidden tool denied even in autopilot & tool output redacted; plus Phase 01 regression PASS)
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 61 files 0 warnings + ESLint boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P02-01` modules and real Docker/Git/Egress integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1/2 tracked for `P02-04`/Phase 06 hardening). Status: `DONE` (9/36 tasks DONE). Next task: `P02-02` (Native model-to-tool slice — Vercel AI SDK Core, deterministic fixture + authorized provider path, structured validated tool loop, budget & cancel, `REC-01`).

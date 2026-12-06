@@ -13,6 +13,13 @@ export {
   verifyDeviceGrant,
 } from './device-trust.js';
 export {
+  assertDockerRuntimeReady,
+  type DockerSandboxOptions,
+  type DockerSandboxResult,
+  runInDockerSandbox,
+  type SandboxProfile,
+} from './docker-sandbox.js';
+export {
   createDurableTask,
   getDurableCheckpoint,
   getDurableCommand,
@@ -21,13 +28,35 @@ export {
   persistRunCheckpoint,
   submitDurableCommand,
 } from './durable-store.js';
+export {
+  type EgressGatewayOptions,
+  isForbiddenIp,
+  type RunningEgressGateway,
+  startControlledEgressGateway,
+  validateEgressTarget,
+} from './egress-gateway.js';
 export { RunnerProblemError } from './errors.js';
+export {
+  createScopedWorktree,
+  HARDENED_GIT_FLAGS,
+  type HardenedGitResult,
+  inspectAndValidateWorktreeDiff,
+  removeScopedWorktree,
+  runHardenedGit,
+  type ScopedWorktree,
+} from './git-worktree.js';
 export { acquireOrRenewLease, type RunnerLease, transferLease } from './lease-manager.js';
 export {
   type LocalRunnerServerOptions,
   type RunningLocalRunnerServer,
   startLocalRunnerServer,
 } from './local-http.js';
+export {
+  authorizeToolInvocation,
+  resolveScopedPath,
+  sanitizeToolOutput,
+  type ToolAuthorizationRequest,
+} from './policy-broker.js';
 
 export function describeRunnerRuntime() {
   const env = parseServerEnv(process.env);
