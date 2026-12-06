@@ -18,6 +18,21 @@ import {
  * Browser-safe workspace API client (P01-01).
  * Strictly imports only browser-safe `@agentic-management/contracts` (enforced by eslint.config.mjs).
  */
+export {
+  createLocalEditorClient,
+  type LocalEditorClientOptions,
+  LocalEditorProblemError,
+  type LocalFileDocument,
+  type LocalFileSaveResult,
+  type LocalTreeEntry,
+  type LocalWorktreeDiff,
+} from './editor-client.js';
+export {
+  useWorkspaceEditorStore,
+  type WorkspaceEditorState,
+  type WorkspaceTaskOption,
+} from './workspace-store.js';
+
 export interface WorkspaceClientOptions {
   readonly baseUrl: string;
   readonly getAccessToken: () => string | null;

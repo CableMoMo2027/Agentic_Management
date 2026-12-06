@@ -17,11 +17,18 @@ import {
   submitDurableCommand,
 } from './durable-store.js';
 import { RunnerProblemError } from './errors.js';
+import {
+  getScopedWorktreeDiff,
+  listScopedWorktreeTree,
+  readScopedWorktreeFile,
+  saveScopedWorktreeFile,
+} from './local-editor-api.js';
 
 export interface LocalRunnerServerOptions {
   readonly db: EngDatabase;
   readonly allowedOrigins: readonly string[];
   readonly verifyBearer: (authorizationHeader: string | undefined) => Promise<DbActorContext>;
+  readonly resolveTaskWorktree?: (taskId: string, actor: DbActorContext) => Promise<string | null>;
   readonly logger?: Logger;
 }
 
@@ -33,6 +40,7 @@ export interface RunningLocalRunnerServer {
 }
 
 const MAX_BODY_BYTES = 64 * 1024;
+const MAX_EDITOR_FILE_BODY_BYTES = 640 * 1024;
 
 function sendProblem(res: ServerResponse, err: RunnerProblemError): void {
   const payload = JSON.stringify(err.problem);
@@ -52,13 +60,13 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(payload);
 }
 
-async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+async function readJsonBody(req: IncomingMessage, maxBytes = MAX_BODY_BYTES): Promise<unknown> {
   const chunks: Buffer[] = [];
   let total = 0;
   for await (const chunk of req) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     total += buf.length;
-    if (total > MAX_BODY_BYTES) {
+    if (total > maxBytes) {
       throw new RunnerProblemError({
         type: 'urn:agentic:problem:payload-too-large',
         title: 'Request body exceeds local runner limit',
@@ -126,7 +134,7 @@ export async function startLocalRunnerServer(
         });
       }
 
-      // 2. SEC-14 Origin header allowlist (blocks cross-origin CSRF)
+      // 2. SEC-14 Origin header allowlist (blocks cross-origin CSRF) + strict CORS headers
       const originHeader = req.headers.origin;
       if (originHeader !== undefined && !allowedOriginSet.has(originHeader)) {
         logger.warn(
@@ -141,6 +149,22 @@ export async function startLocalRunnerServer(
           code: 'ORIGIN_NOT_ALLOWED',
           retriable: false,
         });
+      }
+      if (originHeader !== undefined) {
+        res.setHeader('access-control-allow-origin', originHeader);
+        res.setHeader('vary', 'Origin');
+      }
+
+      // Handle CORS preflight after Host & Origin allowlist checks (never returns '*')
+      if ((req.method ?? 'GET') === 'OPTIONS') {
+        res.writeHead(204, {
+          'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+          'access-control-allow-headers':
+            'Authorization, Content-Type, Idempotency-Key, X-Device-Grant',
+          'access-control-max-age': '600',
+        });
+        res.end();
+        return;
       }
 
       // 3. SEC-01 + SEC-14 Explicit bearer auth + Ed25519 device grant (never cookie-only)
@@ -335,6 +359,82 @@ export async function startLocalRunnerServer(
         }
         sendJson(res, 200, receipt);
         return;
+      }
+
+      // Route: P04-01 Scoped local editor & diff endpoints
+      // GET  /v1/runner/tasks/:taskId/tree
+      // GET  /v1/runner/tasks/:taskId/file?path=<relPath>
+      // PUT  /v1/runner/tasks/:taskId/file
+      // GET  /v1/runner/tasks/:taskId/diff
+      const editorMatch = /^\/v1\/runner\/tasks\/([^/]+)\/(tree|file|diff)$/.exec(pathname);
+      if (editorMatch?.[1] && editorMatch[2]) {
+        const taskId = UuidSchema.safeParse(editorMatch[1]);
+        if (!taskId.success) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:validation-error',
+            title: 'Invalid taskId',
+            status: 400,
+            category: 'permanent',
+            code: 'INVALID_TASK_ID',
+            retriable: false,
+          });
+        }
+        const worktreePath = options.resolveTaskWorktree
+          ? await options.resolveTaskWorktree(taskId.data, actor)
+          : null;
+        if (!worktreePath) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:worktree-denied',
+            title: 'Authorized local worktree not found for task',
+            status: 403,
+            category: 'security',
+            code: 'WORKTREE_ACCESS_DENIED',
+            retriable: false,
+          });
+        }
+
+        const subRoute = editorMatch[2];
+        if (subRoute === 'tree' && method === 'GET') {
+          sendJson(res, 200, { items: listScopedWorktreeTree(worktreePath) });
+          return;
+        }
+        if (subRoute === 'diff' && method === 'GET') {
+          sendJson(res, 200, getScopedWorktreeDiff(worktreePath));
+          return;
+        }
+        if (subRoute === 'file' && method === 'GET') {
+          const relPath = url.searchParams.get('path') ?? '';
+          sendJson(res, 200, readScopedWorktreeFile(worktreePath, relPath));
+          return;
+        }
+        if (subRoute === 'file' && method === 'PUT') {
+          const rawBody = (await readJsonBody(req, MAX_EDITOR_FILE_BODY_BYTES)) as Record<
+            string,
+            unknown
+          >;
+          if (
+            typeof rawBody.relativePath !== 'string' ||
+            typeof rawBody.content !== 'string' ||
+            (rawBody.expectedDigest !== null && typeof rawBody.expectedDigest !== 'string')
+          ) {
+            throw new RunnerProblemError({
+              type: 'urn:agentic:problem:validation-error',
+              title:
+                'Invalid file save payload; requires relativePath, content, and expectedDigest',
+              status: 400,
+              category: 'permanent',
+              code: 'INVALID_FILE_SAVE_PAYLOAD',
+              retriable: false,
+            });
+          }
+          const saved = saveScopedWorktreeFile(worktreePath, {
+            relativePath: rawBody.relativePath,
+            content: rawBody.content,
+            expectedDigest: rawBody.expectedDigest,
+          });
+          sendJson(res, 200, saved);
+          return;
+        }
       }
 
       throw new RunnerProblemError({

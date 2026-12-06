@@ -98,6 +98,16 @@ export {
   loadLifecycleContract,
 } from './lifecycle-invariants.js';
 export {
+  getScopedWorktreeDiff,
+  listScopedWorktreeTree,
+  readScopedWorktreeFile,
+  type ScopedFileDocument,
+  type ScopedFileSaveResult,
+  type ScopedTreeEntry,
+  type ScopedWorktreeDiffResponse,
+  saveScopedWorktreeFile,
+} from './local-editor-api.js';
+export {
   type LocalRunnerServerOptions,
   type RunningLocalRunnerServer,
   startLocalRunnerServer,

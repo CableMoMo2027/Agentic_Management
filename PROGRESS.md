@@ -1,14 +1,14 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`P03-01..04` all independently Tech Lead `APPROVED`; 12/12 real Postgres 16 + Docker + Git suites PASS; next: `P04-01` Engineering Workspace Frontend).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 IN_PROGRESS** (`P04-01` DONE with independent Tech Lead approval & Next.js 16.5.0 + Monaco Editor + scoped runner diff API; next: `P04-02`).
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
 | 01 | DONE | `P01-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 4/4 real Postgres 16 suites PASS) |
 | 02 | DONE | `P02-01..04` DONE (`ec41fda`, all 4 independently Tech Lead `APPROVED`; `SB-01..05/07..10`, `SEC-03/06/08/12/15`, `REC-01/02/03/07/10` PASS) |
-| 03 | DONE | `P03-01..04` DONE (all 4 independently Tech Lead `APPROVED`; `AC-01/02/03`, `SEC-02/05/07/10/12`, `REC-04/05`, `PERF-08` PASS; 12/12 integration suites PASS) |
-| 04 | NOT_STARTED | None |
+| 03 | DONE | `P03-01..04` DONE (`854c7f3`, all 4 independently Tech Lead `APPROVED`; `AC-01/02/03`, `SEC-02/05/07/10/12`, `REC-04/05`, `PERF-08` PASS) |
+| 04 | IN_PROGRESS | `P04-01` DONE (Independent Tech Lead `APPROVED`, Next.js 16.5.0 + Monaco + Zustand + scoped runner editor/diff API; 13/13 integration suites PASS); `P04-02..03` NOT_STARTED |
 | 05 | NOT_STARTED | None |
 | 06 | NOT_STARTED | None |
 | 07 | NOT_STARTED | None |
@@ -307,4 +307,21 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `npm run test:governance` -> exit `0` (16/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P03-04` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors; Phase 03 exit confirmed). Status: `DONE` (**Phase 03 DONE**, 16/36 tasks DONE). Next task: `P04-01` (Authorized editor and diff — Phase 04 Engineering Workspace Frontend).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P03-04` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors; Phase 03 exit confirmed). Status: `DONE` (**Phase 03 DONE**, 16/36 tasks DONE). Committed on `main` at `854c7f3c7ed55fae2411b29762dc6d1d4777adfb`.
+
+## Session 2026-12-07 (18) — P04-01 Authorized Editor and Diff (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P04-01`, branch `main`, base commit `854c7f3c7ed55fae2411b29762dc6d1d4777adfb`.
+- Actual scope & Decision IDs: Installed exact-pinned `next@16.5.0`, `react@19.3.1`, `react-dom@19.3.1`, `zustand@5.1.0`, `@monaco-editor/react@4.7.0`, `@types/react@19.3.3`, `@types/react-dom@19.3.0` in `apps/web` (`"trustedDependencies": []` preserved, recorded in `validation/dependency-matrix.csv`); implemented runner-owned scoped local editor & diff API (`apps/runner/src/local-editor-api.ts` + 4 loopback `SEC-14`-protected routes with strict allowlisted CORS/OPTIONS preflight & 640 KiB file-save body limit in `apps/runner/src/local-http.ts`); built Next.js App Router Engineering Workspace UI (`apps/web/app/{layout.tsx,page.tsx,globals.css}`, `apps/web/src/components/EngineeringEditor.tsx` with lazy-loaded Monaco editor, unified Git diff panel, and revision conflict banner; `apps/web/src/editor-client.ts` with `credentials: 'omit'`; `apps/web/src/workspace-store.ts` Zustand store with workspace-switch private cache flush); verified in `tests/integration/p04-01-editor-diff.integration.test.ts`. Decisions: `004-D 033 045 046 049 064 066`.
+- Lockfile digest (`bun.lock` SHA-256): `1B38F0151CE1EAAF04B6B4EC0E900503527880B790114B60A90286B4680C9A69`.
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm --prefix apps/web run build:next` -> exit `0` (Next.js 16.5.0 Turbopack production build compiled in 4.2s, static prerender `/` 0 errors)
+  - `npm run test:integration` -> exit `0` (13/13 suites, 37/37 tests PASS: allowlisted CORS `OPTIONS` 204 + exact ACAO/Vary & disallowed origin 403; relative-only tree with zero host path leakage; authorized edit producing visible unified diff; `409 FILE_REVISION_CONFLICT` preserving disk edits; traversal/`.git/config`/binary/cross-scope denials; Zustand workspace-switch cache flush; plus Phase 01–03 regression PASS)
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 85 files 0 warnings + ESLint browser boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `npm run test:governance` -> exit `0` (17/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P04-01` working tree (after resolving BLOCKER-1 strict CORS/OPTIONS preflight + MAJOR-1 640 KiB file-save body cap + MINOR-1 dependency-matrix.csv pins) and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (17/36 tasks DONE). Next task: `P04-02` (Terminal and approval UI — xterm.js/node-pty, approval inbox, QA/review report).

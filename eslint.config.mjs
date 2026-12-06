@@ -43,6 +43,9 @@ const PRIVILEGED_FOR_BROWSER = [
  */
 export default [
   {
+    ignores: ['**/dist/**', '**/.next/**', '**/node_modules/**', '**/next-env.d.ts'],
+  },
+  {
     files: ['apps/web/**/*.{ts,tsx,js,mjs,mts,cjs,cts}'],
     languageOptions: {
       parser: tsParser,
