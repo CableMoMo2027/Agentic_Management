@@ -1,0 +1,64 @@
+# Phase 08 — Hybrid Collaboration & Deployment
+
+**Status:** NOT_STARTED. Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+
+## P08-01 — Selective sync and resilient authority
+
+- Status: NOT_STARTED
+- Dependencies: P01-03 P03-03 P07-02
+- Decisions: 008 010 015 027 042 043 063 064 069
+- Relevant specifications: [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [USER_STORIES](../docs/product/USER_STORIES.md), [SYSTEM_ARCHITECTURE](../docs/architecture/SYSTEM_ARCHITECTURE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [DATABASE_DESIGN](../docs/architecture/DATABASE_DESIGN.md), [API_CONTRACTS](../docs/architecture/API_CONTRACTS.md), [EVENT_PROTOCOL](../docs/architecture/EVENT_PROTOCOL.md), [AGENT_ARCHITECTURE](../docs/agents/AGENT_ARCHITECTURE.md), [ORCHESTRATION](../docs/agents/ORCHESTRATION.md), [MODEL_ROUTING](../docs/agents/MODEL_ROUTING.md), [MEMORY_SYSTEM](../docs/agents/MEMORY_SYSTEM.md), [VIRTUAL_OFFICE](../docs/design/VIRTUAL_OFFICE.md), [SECURITY](../docs/security/SECURITY.md), [PERMISSION_MATRIX](../docs/security/PERMISSION_MATRIX.md), [DATA_PRIVACY](../docs/security/DATA_PRIVACY.md), [TESTING_STRATEGY](../docs/development/TESTING_STRATEGY.md), [DEPLOYMENT](../docs/development/DEPLOYMENT.md), [DATA_SYNC_PROTOCOL](../docs/specifications/DATA_SYNC_PROTOCOL.md), [EVENT_PROTOCOL](../docs/specifications/EVENT_PROTOCOL.md), [RECOVERY_PROTOCOL](../docs/specifications/RECOVERY_PROTOCOL.md)
+
+**Implementation scope:** Implement allowlisted metadata/status sync, transactional outbox/inbox, version conflict and dedup; backup/restore and host lifecycle slice.
+
+**Acceptance / required evidence:** AC-11 reconnect, duplicate/conflict/revocation tests; no private data in cloud; one host/runner authority; transfer scope clarified, no automatic failover.
+
+**V2.0 additional gate:** REC-06; transactional inbox/outbox, version conflict, revocation and snapshot. See [validation index](../validation/ACCEPTANCE_TESTS.md).
+
+**Handoff:** Record branch/revision, commands, actual results, evidence paths, reviewer, approvals, remaining risk and next task in PROGRESS.md. Missing mandatory evidence means BLOCKED or NEEDS_REVIEW.
+
+## P08-02 — Authorized remote relay
+
+- Status: NOT_STARTED
+- Dependencies: P01-02 P04-02 P08-01
+- Decisions: 049 050 035 046 064 066 069
+- Relevant specifications: [USER_FLOWS](../docs/product/USER_FLOWS.md), [SYSTEM_ARCHITECTURE](../docs/architecture/SYSTEM_ARCHITECTURE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [DATABASE_DESIGN](../docs/architecture/DATABASE_DESIGN.md), [API_CONTRACTS](../docs/architecture/API_CONTRACTS.md), [EVENT_PROTOCOL](../docs/architecture/EVENT_PROTOCOL.md), [DESIGN](../docs/design/DESIGN.md), [DESIGN_SYSTEM](../docs/design/DESIGN_SYSTEM.md), [AI_MANAGEMENT](../docs/design/AI_MANAGEMENT.md), [SECURITY](../docs/security/SECURITY.md), [SANDBOX_POLICY](../docs/security/SANDBOX_POLICY.md), [PERMISSION_MATRIX](../docs/security/PERMISSION_MATRIX.md), [DATA_PRIVACY](../docs/security/DATA_PRIVACY.md), [TESTING_STRATEGY](../docs/development/TESTING_STRATEGY.md), [DEPLOYMENT](../docs/development/DEPLOYMENT.md), [API_SPECIFICATION](../docs/specifications/API_SPECIFICATION.md), [THREAT_MODEL](../docs/specifications/THREAT_MODEL.md), [RECOVERY_PROTOCOL](../docs/specifications/RECOVERY_PROTOCOL.md)
+
+**Implementation scope:** Implement outbound authenticated relay for scoped commands/status/approvals; TLS, pairing, expiry, reconnect journal. Sensitive remote streams only with validated E2EE design.
+
+**Acceptance / required evidence:** AC-12 remote authorized status/approval, replay/revocation denied, no required public runner port; sensitive stream denied unless approved E2EE; no unrestricted shell.
+
+**V2.0 additional gate:** SEC-13; E2EE and device grant tests; no general remote shell. See [validation index](../validation/ACCEPTANCE_TESTS.md).
+
+**Handoff:** Record branch/revision, commands, actual results, evidence paths, reviewer, approvals, remaining risk and next task in PROGRESS.md. Missing mandatory evidence means BLOCKED or NEEDS_REVIEW.
+
+## P08-03 — Package and verify modes
+
+- Status: NOT_STARTED
+- Dependencies: P08-02 P07-04 P06-03 P06-04 P08-04
+- Decisions: 042 044 048 051 052 062 067 069
+- Relevant specifications: [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [SYSTEM_ARCHITECTURE](../docs/architecture/SYSTEM_ARCHITECTURE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [DATABASE_DESIGN](../docs/architecture/DATABASE_DESIGN.md), [API_CONTRACTS](../docs/architecture/API_CONTRACTS.md), [EVENT_PROTOCOL](../docs/architecture/EVENT_PROTOCOL.md), [REPOSITORY_STRUCTURE](../docs/architecture/REPOSITORY_STRUCTURE.md), [CODING_ADAPTERS](../docs/agents/CODING_ADAPTERS.md), [MEMORY_SYSTEM](../docs/agents/MEMORY_SYSTEM.md), [SECURITY](../docs/security/SECURITY.md), [SANDBOX_POLICY](../docs/security/SANDBOX_POLICY.md), [DATA_PRIVACY](../docs/security/DATA_PRIVACY.md), [DEVELOPMENT_GUIDE](../docs/development/DEVELOPMENT_GUIDE.md), [CODING_STANDARDS](../docs/development/CODING_STANDARDS.md), [TESTING_STRATEGY](../docs/development/TESTING_STRATEGY.md), [ACCEPTANCE_CRITERIA](../docs/development/ACCEPTANCE_CRITERIA.md), [DEPLOYMENT](../docs/development/DEPLOYMENT.md), [DEPENDENCY_COMPATIBILITY](../docs/specifications/DEPENDENCY_COMPATIBILITY.md), [SANDBOX_PROFILES](../docs/specifications/SANDBOX_PROFILES.md), [RECOVERY_PROTOCOL](../docs/specifications/RECOVERY_PROTOCOL.md)
+
+**Implementation scope:** Create reproducible dev CLI/Compose and local runner installer/service for agreed OS; secure production config, prerequisites, backup/restore/update path; verify all three modes.
+
+**Acceptance / required evidence:** AC-13 clean install/update/rollback evidence; browser closure does not stop runner; cloud office-only no local installation; local stack no mandatory cloud; licensing checked.
+
+**V2.0 additional gate:** REC-09, AC-13; exact images/OS and safe restore; no unsupported runtime. See [validation index](../validation/ACCEPTANCE_TESTS.md).
+
+**Handoff:** Record branch/revision, commands, actual results, evidence paths, reviewer, approvals, remaining risk and next task in PROGRESS.md. Missing mandatory evidence means BLOCKED or NEEDS_REVIEW.
+
+## P08-04 — Validate selective sync and remote revocation
+
+- Status: NOT_STARTED
+- Dependencies: P08-02
+- Decisions: 063 064 066 069
+- Relevant specifications: [DATA_SYNC_PROTOCOL](../docs/specifications/DATA_SYNC_PROTOCOL.md), [EVENT_PROTOCOL](../docs/specifications/EVENT_PROTOCOL.md), [API_SPECIFICATION](../docs/specifications/API_SPECIFICATION.md), [RECOVERY_PROTOCOL](../docs/specifications/RECOVERY_PROTOCOL.md)
+
+**Implementation scope:** Test outbox/inbox atomicity, duplicates/gaps, stale authority epoch, revocation, relay consent and E2EE; reconcile uncertain side effects; test local work during permitted offline mode.
+
+**Acceptance / required evidence:** REC-06, SEC-13, AC-11/12 evidence; no private upload, unauthorized replay or raw streams.
+
+**Handoff:** Record branch/revision, actual commands and evidence, independent reviewer, approvals, blockers and safe next action in PROGRESS.md.
+
+## Phase exit
+All tasks and required cross-cutting checks have verified evidence; integrated revision reviewed; unresolved mandatory issues block dependent work. Update PROGRESS.md; never mark complete from scaffold or mocks alone.

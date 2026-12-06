@@ -1,0 +1,652 @@
+asyncapi: 3.0.0
+info:
+  title: Virtual AI Company logical events
+  version: 2.2.0-draft
+  description: Logical receiver perspective. Actual authenticated transport bindings
+    and deployment routes resolved by milestone. No broker implied.
+channels:
+  world:
+    address: world
+    messages:
+      world_position:
+        $ref: '#/components/messages/world_position'
+      world_snapshot:
+        $ref: '#/components/messages/world_snapshot'
+      media_zone_changed:
+        $ref: '#/components/messages/media_zone_changed'
+  engineering:
+    address: engineering
+    messages:
+      agent_state:
+        $ref: '#/components/messages/agent_state'
+      task_status:
+        $ref: '#/components/messages/task_status'
+      approval_requested:
+        $ref: '#/components/messages/approval_requested'
+      approval_resolved:
+        $ref: '#/components/messages/approval_resolved'
+      review_recorded:
+        $ref: '#/components/messages/review_recorded'
+  collaboration:
+    address: collaboration
+    messages:
+      office_message:
+        $ref: '#/components/messages/office_message'
+      office_membership_changed:
+        $ref: '#/components/messages/office_membership_changed'
+      inbox_updated:
+        $ref: '#/components/messages/inbox_updated'
+  control:
+    address: control
+    messages:
+      runner_heartbeat:
+        $ref: '#/components/messages/runner_heartbeat'
+      command_receipt:
+        $ref: '#/components/messages/command_receipt'
+operations:
+  receive_world:
+    action: receive
+    channel:
+      $ref: '#/channels/world'
+    messages:
+      - $ref: '#/channels/world/messages/world_position'
+      - $ref: '#/channels/world/messages/world_snapshot'
+      - $ref: '#/channels/world/messages/media_zone_changed'
+  receive_engineering:
+    action: receive
+    channel:
+      $ref: '#/channels/engineering'
+    messages:
+      - $ref: '#/channels/engineering/messages/agent_state'
+      - $ref: '#/channels/engineering/messages/task_status'
+      - $ref: '#/channels/engineering/messages/approval_requested'
+      - $ref: '#/channels/engineering/messages/approval_resolved'
+      - $ref: '#/channels/engineering/messages/review_recorded'
+  receive_collaboration:
+    action: receive
+    channel:
+      $ref: '#/channels/collaboration'
+    messages:
+      - $ref: '#/channels/collaboration/messages/office_message'
+      - $ref: '#/channels/collaboration/messages/office_membership_changed'
+      - $ref: '#/channels/collaboration/messages/inbox_updated'
+  receive_control:
+    action: receive
+    channel:
+      $ref: '#/channels/control'
+    messages:
+      - $ref: '#/channels/control/messages/runner_heartbeat'
+      - $ref: '#/channels/control/messages/command_receipt'
+components:
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+    DateTime:
+      type: string
+      format: date-time
+    NonNegInt:
+      type: integer
+      minimum: 0
+    PosInt:
+      type: integer
+      minimum: 1
+    Coordinate:
+      type: number
+      minimum: -100000
+      maximum: 100000
+    Sha256Hex:
+      type: string
+      pattern: '^[a-f0-9]{64}$'
+    RoleKey:
+      type: string
+      minLength: 1
+      maxLength: 64
+    SafeSummary:
+      type: string
+      minLength: 1
+      maxLength: 512
+    TaskState:
+      type: string
+      enum:
+        - blocked
+        - cancel_requested
+        - cancelled
+        - changes_requested
+        - completed
+        - discovery
+        - draft
+        - failed
+        - implementing
+        - in_review
+        - pause_requested
+        - paused
+        - planned
+        - queued
+        - ready_for_delivery
+        - verifying
+    ResumeTargetState:
+      type: string
+      enum:
+        - discovery
+        - planned
+        - queued
+        - verifying
+        - in_review
+        - changes_requested
+        - ready_for_delivery
+    AgentActivity:
+      type: string
+      enum:
+        - idle
+        - planning
+        - coding
+        - testing
+        - reviewing
+        - waiting
+        - offline
+        - error
+    ResolvedApprovalState:
+      type: string
+      enum:
+        - approved
+        - rejected
+        - expired
+        - revoked
+    ReviewOutcome:
+      type: string
+      enum:
+        - approved
+        - changes_requested
+    CommandState:
+      type: string
+      enum:
+        - accepted
+        - running
+        - succeeded
+        - failed
+        - uncertain
+        - cancelled
+    OfficeMembershipStatus:
+      type: string
+      enum:
+        - pending
+        - admitted
+        - revoked
+    EnvelopeBase:
+      type: object
+      properties:
+        schemaVersion:
+          type: integer
+          enum:
+            - 1
+        eventId:
+          $ref: '#/components/schemas/Uuid'
+        type:
+          type: string
+        scopeId:
+          $ref: '#/components/schemas/Uuid'
+        aggregateId:
+          $ref: '#/components/schemas/Uuid'
+        sequence:
+          $ref: '#/components/schemas/NonNegInt'
+        correlationId:
+          $ref: '#/components/schemas/Uuid'
+        occurredAt:
+          $ref: '#/components/schemas/DateTime'
+        payload:
+          type: object
+        authorityEpoch:
+          $ref: '#/components/schemas/PosInt'
+      required:
+        - schemaVersion
+        - eventId
+        - type
+        - scopeId
+        - aggregateId
+        - sequence
+        - correlationId
+        - occurredAt
+        - payload
+        - authorityEpoch
+    WorldPositionPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        avatarId:
+          $ref: '#/components/schemas/Uuid'
+        x:
+          $ref: '#/components/schemas/Coordinate'
+        y:
+          $ref: '#/components/schemas/Coordinate'
+        frame:
+          $ref: '#/components/schemas/NonNegInt'
+      required:
+        - avatarId
+        - x
+        - y
+        - frame
+    WorldSnapshotPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        officeId:
+          $ref: '#/components/schemas/Uuid'
+        avatars:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              avatarId:
+                $ref: '#/components/schemas/Uuid'
+              x:
+                $ref: '#/components/schemas/Coordinate'
+              y:
+                $ref: '#/components/schemas/Coordinate'
+            required:
+              - avatarId
+              - x
+              - y
+      required:
+        - officeId
+        - avatars
+    MediaZoneChangedPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        roomId:
+          $ref: '#/components/schemas/Uuid'
+        zoneRevision:
+          $ref: '#/components/schemas/NonNegInt'
+      required:
+        - roomId
+        - zoneRevision
+    AgentStatePayload:
+      type: object
+      additionalProperties: false
+      properties:
+        agentId:
+          $ref: '#/components/schemas/Uuid'
+        activity:
+          $ref: '#/components/schemas/AgentActivity'
+      required:
+        - agentId
+        - activity
+    TaskStatusPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        taskId:
+          $ref: '#/components/schemas/Uuid'
+        state:
+          $ref: '#/components/schemas/TaskState'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        stateVersion:
+          $ref: '#/components/schemas/NonNegInt'
+        resumeTargetState:
+          anyOf:
+            - $ref: '#/components/schemas/ResumeTargetState'
+            - type: 'null'
+      required:
+        - taskId
+        - state
+        - revision
+        - stateVersion
+    ApprovalRequestedPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        approvalId:
+          $ref: '#/components/schemas/Uuid'
+        taskId:
+          $ref: '#/components/schemas/Uuid'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        actionDigest:
+          $ref: '#/components/schemas/Sha256Hex'
+        summary:
+          $ref: '#/components/schemas/SafeSummary'
+        expiresAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+        - approvalId
+        - taskId
+        - revision
+        - actionDigest
+        - summary
+        - expiresAt
+    ApprovalResolvedPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        approvalId:
+          $ref: '#/components/schemas/Uuid'
+        state:
+          $ref: '#/components/schemas/ResolvedApprovalState'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+      required:
+        - approvalId
+        - state
+        - revision
+    ReviewRecordedPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        reviewId:
+          $ref: '#/components/schemas/Uuid'
+        taskId:
+          $ref: '#/components/schemas/Uuid'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        outcome:
+          $ref: '#/components/schemas/ReviewOutcome'
+      required:
+        - reviewId
+        - taskId
+        - revision
+        - outcome
+    OfficeMessagePayload:
+      type: object
+      additionalProperties: false
+      properties:
+        messageId:
+          $ref: '#/components/schemas/Uuid'
+        officeId:
+          $ref: '#/components/schemas/Uuid'
+      required:
+        - messageId
+        - officeId
+    OfficeMembershipChangedPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        officeId:
+          $ref: '#/components/schemas/Uuid'
+        profileId:
+          $ref: '#/components/schemas/Uuid'
+        status:
+          $ref: '#/components/schemas/OfficeMembershipStatus'
+        roleKey:
+          $ref: '#/components/schemas/RoleKey'
+      required:
+        - officeId
+        - profileId
+        - status
+        - roleKey
+    InboxUpdatedPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        notificationId:
+          $ref: '#/components/schemas/Uuid'
+        read:
+          type: boolean
+      required:
+        - notificationId
+        - read
+    RunnerHeartbeatPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        runnerId:
+          $ref: '#/components/schemas/Uuid'
+        available:
+          type: boolean
+        projectLeases:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              projectId:
+                $ref: '#/components/schemas/Uuid'
+              epoch:
+                $ref: '#/components/schemas/PosInt'
+            required:
+              - projectId
+              - epoch
+      required:
+        - runnerId
+        - available
+        - projectLeases
+    CommandReceiptPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        commandId:
+          $ref: '#/components/schemas/Uuid'
+        state:
+          $ref: '#/components/schemas/CommandState'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+      required:
+        - commandId
+        - state
+        - revision
+  messages:
+    world_position:
+      name: world_position
+      title: world.position
+      summary: Ephemeral frame/control notification; authorized world route
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EnvelopeBase'
+          - type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - world.position
+              payload:
+                $ref: '#/components/schemas/WorldPositionPayload'
+        unevaluatedProperties: false
+    world_snapshot:
+      name: world_snapshot
+      title: world.snapshot
+      summary: Ephemeral frame/control notification; authorized world route
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EnvelopeBase'
+          - type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - world.snapshot
+              payload:
+                $ref: '#/components/schemas/WorldSnapshotPayload'
+        unevaluatedProperties: false
+    media_zone_changed:
+      name: media_zone_changed
+      title: media.zone.changed
+      summary: Ephemeral frame/control notification; authorized world route
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EnvelopeBase'
+          - type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - media.zone.changed
+              payload:
+                $ref: '#/components/schemas/MediaZoneChangedPayload'
+        unevaluatedProperties: false
+    agent_state:
+      name: agent_state
+      title: agent.state
+      summary: Durable state notification; authorized engineering route
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EnvelopeBase'
+          - type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - agent.state
+              payload:
+                $ref: '#/components/schemas/AgentStatePayload'
+        unevaluatedProperties: false
+    task_status:
+      name: task_status
+      title: task.status
+      summary: Durable state notification; authorized engineering route
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EnvelopeBase'
+          - type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - task.status
+              payload:
+                $ref: '#/components/schemas/TaskStatusPayload'
+        unevaluatedProperties: false
+    approval_requested:
+      name: approval_requested
+      title: approval.requested
+      summary: Durable state notification; authorized engineering route
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EnvelopeBase'
+          - type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - approval.requested
+              payload:
+                $ref: '#/components/schemas/ApprovalRequestedPayload'
+        unevaluatedProperties: false
+    approval_resolved:
+      name: approval_resolved
+      title: approval.resolved
+      summary: Durable state notification; authorized engineering route
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EnvelopeBase'
+          - type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - approval.resolved
+              payload:
+                $ref: '#/components/schemas/ApprovalResolvedPayload'
+        unevaluatedProperties: false
+    review_recorded:
+      name: review_recorded
+      title: review.recorded
+      summary: Durable state notification; authorized engineering route
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EnvelopeBase'
+          - type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - review.recorded
+              payload:
+                $ref: '#/components/schemas/ReviewRecordedPayload'
+        unevaluatedProperties: false
+    office_message:
+      name: office_message
+      title: office.message
+      summary: Durable state notification; authorized collaboration route
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EnvelopeBase'
+          - type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - office.message
+              payload:
+                $ref: '#/components/schemas/OfficeMessagePayload'
+        unevaluatedProperties: false
+    office_membership_changed:
+      name: office_membership_changed
+      title: office.membership.changed
+      summary: Durable membership admission/revocation notification; authorized collaboration route
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EnvelopeBase'
+          - type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - office.membership.changed
+              payload:
+                $ref: '#/components/schemas/OfficeMembershipChangedPayload'
+        unevaluatedProperties: false
+    inbox_updated:
+      name: inbox_updated
+      title: inbox.updated
+      summary: Durable state notification; authorized collaboration route
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EnvelopeBase'
+          - type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - inbox.updated
+              payload:
+                $ref: '#/components/schemas/InboxUpdatedPayload'
+        unevaluatedProperties: false
+    runner_heartbeat:
+      name: runner_heartbeat
+      title: runner.heartbeat
+      summary: Ephemeral frame/control notification; authorized control route
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EnvelopeBase'
+          - type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - runner.heartbeat
+              payload:
+                $ref: '#/components/schemas/RunnerHeartbeatPayload'
+        unevaluatedProperties: false
+    command_receipt:
+      name: command_receipt
+      title: command.receipt
+      summary: Durable state notification; authorized control route
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EnvelopeBase'
+          - type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - command.receipt
+              payload:
+                $ref: '#/components/schemas/CommandReceiptPayload'
+        unevaluatedProperties: false

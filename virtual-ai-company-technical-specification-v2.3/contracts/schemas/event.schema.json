@@ -1,0 +1,776 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposed discriminated event envelope (V2.2)",
+  "$defs": {
+    "Uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "DateTime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "NonNegInt": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "PosInt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "Coordinate": {
+      "type": "number",
+      "minimum": -100000,
+      "maximum": 100000
+    },
+    "Sha256Hex": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "RoleKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "SafeSummary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "TaskState": {
+      "type": "string",
+      "enum": [
+        "blocked",
+        "cancel_requested",
+        "cancelled",
+        "changes_requested",
+        "completed",
+        "discovery",
+        "draft",
+        "failed",
+        "implementing",
+        "in_review",
+        "pause_requested",
+        "paused",
+        "planned",
+        "queued",
+        "ready_for_delivery",
+        "verifying"
+      ]
+    },
+    "ResumeTargetState": {
+      "type": "string",
+      "enum": [
+        "discovery",
+        "planned",
+        "queued",
+        "verifying",
+        "in_review",
+        "changes_requested",
+        "ready_for_delivery"
+      ]
+    },
+    "AgentActivity": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "planning",
+        "coding",
+        "testing",
+        "reviewing",
+        "waiting",
+        "offline",
+        "error"
+      ]
+    },
+    "ResolvedApprovalState": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "rejected",
+        "expired",
+        "revoked"
+      ]
+    },
+    "ReviewOutcome": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "changes_requested"
+      ]
+    },
+    "CommandState": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "running",
+        "succeeded",
+        "failed",
+        "uncertain",
+        "cancelled"
+      ]
+    },
+    "OfficeMembershipStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "admitted",
+        "revoked"
+      ]
+    },
+    "EnvelopeBase": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "enum": [
+            1
+          ]
+        },
+        "eventId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "type": {
+          "type": "string"
+        },
+        "scopeId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "aggregateId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "sequence": {
+          "$ref": "#/$defs/NonNegInt"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "payload": {
+          "type": "object"
+        },
+        "authorityEpoch": {
+          "$ref": "#/$defs/PosInt"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "eventId",
+        "type",
+        "scopeId",
+        "aggregateId",
+        "sequence",
+        "correlationId",
+        "occurredAt",
+        "payload",
+        "authorityEpoch"
+      ]
+    },
+    "WorldPositionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "avatarId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "x": {
+          "$ref": "#/$defs/Coordinate"
+        },
+        "y": {
+          "$ref": "#/$defs/Coordinate"
+        },
+        "frame": {
+          "$ref": "#/$defs/NonNegInt"
+        }
+      },
+      "required": [
+        "avatarId",
+        "x",
+        "y",
+        "frame"
+      ]
+    },
+    "WorldSnapshotPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "officeId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "avatars": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "avatarId": {
+                "$ref": "#/$defs/Uuid"
+              },
+              "x": {
+                "$ref": "#/$defs/Coordinate"
+              },
+              "y": {
+                "$ref": "#/$defs/Coordinate"
+              }
+            },
+            "required": [
+              "avatarId",
+              "x",
+              "y"
+            ]
+          }
+        }
+      },
+      "required": [
+        "officeId",
+        "avatars"
+      ]
+    },
+    "MediaZoneChangedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roomId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "zoneRevision": {
+          "$ref": "#/$defs/NonNegInt"
+        }
+      },
+      "required": [
+        "roomId",
+        "zoneRevision"
+      ]
+    },
+    "AgentStatePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "agentId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "activity": {
+          "$ref": "#/$defs/AgentActivity"
+        }
+      },
+      "required": [
+        "agentId",
+        "activity"
+      ]
+    },
+    "TaskStatusPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "taskId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "state": {
+          "$ref": "#/$defs/TaskState"
+        },
+        "revision": {
+          "$ref": "#/$defs/NonNegInt"
+        },
+        "stateVersion": {
+          "$ref": "#/$defs/NonNegInt"
+        },
+        "resumeTargetState": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResumeTargetState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "taskId",
+        "state",
+        "revision",
+        "stateVersion"
+      ]
+    },
+    "ApprovalRequestedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "approvalId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "taskId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "revision": {
+          "$ref": "#/$defs/NonNegInt"
+        },
+        "actionDigest": {
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "summary": {
+          "$ref": "#/$defs/SafeSummary"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/DateTime"
+        }
+      },
+      "required": [
+        "approvalId",
+        "taskId",
+        "revision",
+        "actionDigest",
+        "summary",
+        "expiresAt"
+      ]
+    },
+    "ApprovalResolvedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "approvalId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "state": {
+          "$ref": "#/$defs/ResolvedApprovalState"
+        },
+        "revision": {
+          "$ref": "#/$defs/NonNegInt"
+        }
+      },
+      "required": [
+        "approvalId",
+        "state",
+        "revision"
+      ]
+    },
+    "ReviewRecordedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "taskId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "revision": {
+          "$ref": "#/$defs/NonNegInt"
+        },
+        "outcome": {
+          "$ref": "#/$defs/ReviewOutcome"
+        }
+      },
+      "required": [
+        "reviewId",
+        "taskId",
+        "revision",
+        "outcome"
+      ]
+    },
+    "OfficeMessagePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "officeId": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "messageId",
+        "officeId"
+      ]
+    },
+    "OfficeMembershipChangedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "officeId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "profileId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "status": {
+          "$ref": "#/$defs/OfficeMembershipStatus"
+        },
+        "roleKey": {
+          "$ref": "#/$defs/RoleKey"
+        }
+      },
+      "required": [
+        "officeId",
+        "profileId",
+        "status",
+        "roleKey"
+      ]
+    },
+    "InboxUpdatedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "notificationId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "read": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "notificationId",
+        "read"
+      ]
+    },
+    "RunnerHeartbeatPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "runnerId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "projectLeases": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "projectId": {
+                "$ref": "#/$defs/Uuid"
+              },
+              "epoch": {
+                "$ref": "#/$defs/PosInt"
+              }
+            },
+            "required": [
+              "projectId",
+              "epoch"
+            ]
+          }
+        }
+      },
+      "required": [
+        "runnerId",
+        "available",
+        "projectLeases"
+      ]
+    },
+    "CommandReceiptPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "commandId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "state": {
+          "$ref": "#/$defs/CommandState"
+        },
+        "revision": {
+          "$ref": "#/$defs/NonNegInt"
+        }
+      },
+      "required": [
+        "commandId",
+        "state",
+        "revision"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EnvelopeBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "world.position"
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/WorldPositionPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EnvelopeBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "world.snapshot"
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/WorldSnapshotPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EnvelopeBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "media.zone.changed"
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/MediaZoneChangedPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EnvelopeBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "agent.state"
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/AgentStatePayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EnvelopeBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "task.status"
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/TaskStatusPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EnvelopeBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "approval.requested"
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/ApprovalRequestedPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EnvelopeBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "approval.resolved"
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/ApprovalResolvedPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EnvelopeBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "review.recorded"
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/ReviewRecordedPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EnvelopeBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "office.message"
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/OfficeMessagePayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EnvelopeBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "office.membership.changed"
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/OfficeMembershipChangedPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EnvelopeBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "inbox.updated"
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/InboxUpdatedPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EnvelopeBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "runner.heartbeat"
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/RunnerHeartbeatPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EnvelopeBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "command.receipt"
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/CommandReceiptPayload"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  ]
+}

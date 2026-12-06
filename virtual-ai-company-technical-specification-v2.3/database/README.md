@@ -1,0 +1,3 @@
+# Proposed PostgreSQL design drafts
+
+[Cloud collaboration](cloud/001_collaboration.draft.sql) and [local engineering](local/001_engineering.draft.sql) target separate Supabase instances. Local-only mode also uses collaboration schema locally. Do not apply to production. These are proposed schema DDL, not Drizzle migration files or runtime-tested SQL. No runtime grants; RLS default deny. See [policy matrix](RLS_POLICY_MATRIX.md) and [schema spec](../docs/specifications/DATABASE_SCHEMA.md). Translate after review into separate Drizzle schemas/migration history. Resolve actual roles, author/reviewer identities, tenant constraints, grant lifecycle and sync semantics; no secret storage in tables.

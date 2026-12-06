@@ -1,0 +1,12 @@
+group,candidate,exact_version,source_url,checked_date,os_arch,probe,evidence,review,status
+Node-Bun-node-pty,stable compatible,,,,,native ABI and PTY,,,NOT_RUN
+Next-React,stable compatible,,,,,SSR and hydration,,,NOT_RUN
+Nest-Fastify-SocketIO,stable compatible,,,,,API and gateway,,,NOT_RUN
+Supabase-PostgreSQL-Drizzle,stable compatible,,,,,migration and RLS,,,NOT_RUN
+AI SDK providers,stable compatible,,,,,tool and cancellation,,,NOT_RUN
+Four CLI adapters,stable compatible,,,,,headless policy,,,NOT_RUN
+LiveKit,stable compatible,,,,,media isolation,,,NOT_RUN
+Docker-gVisor-VM,stable compatible,,,,,isolation and cleanup,,,NOT_RUN
+UI stack,stable compatible,,,,,build and interaction,,,NOT_RUN
+TS-Biome-ESLint-Turbo-Zod,stable compatible,,,,,build and boundaries,,,NOT_RUN
+Test-observability stack,stable compatible,,,,,fixture and redaction,,,NOT_RUN

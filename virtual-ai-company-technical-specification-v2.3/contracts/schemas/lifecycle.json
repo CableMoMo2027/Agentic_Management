@@ -1,0 +1,588 @@
+{
+  "status": "proposed",
+  "version": 3,
+  "taskStates": [
+    "blocked",
+    "cancel_requested",
+    "cancelled",
+    "changes_requested",
+    "completed",
+    "discovery",
+    "draft",
+    "failed",
+    "implementing",
+    "in_review",
+    "pause_requested",
+    "paused",
+    "planned",
+    "queued",
+    "ready_for_delivery",
+    "verifying"
+  ],
+  "terminalTaskStates": [
+    "completed",
+    "cancelled",
+    "failed"
+  ],
+  "resumeTargetPolicy": {
+    "discovery": [
+      "discovery"
+    ],
+    "planned": [
+      "planned"
+    ],
+    "queued": [
+      "queued"
+    ],
+    "implementing": [
+      "queued"
+    ],
+    "verifying": [
+      "verifying"
+    ],
+    "in_review": [
+      "in_review",
+      "verifying"
+    ],
+    "changes_requested": [
+      "changes_requested"
+    ],
+    "ready_for_delivery": [
+      "ready_for_delivery",
+      "verifying"
+    ]
+  },
+  "taskTransitions": [
+    {
+      "from": "draft",
+      "to": "discovery",
+      "event": "start_discovery",
+      "guard": "scope_authorized"
+    },
+    {
+      "from": "draft",
+      "to": "cancelled",
+      "event": "cancel",
+      "guard": "authorized_stop_no_active_run"
+    },
+    {
+      "from": "discovery",
+      "to": "planned",
+      "event": "plan_accepted",
+      "guard": "requirements_acceptance_dag"
+    },
+    {
+      "from": "planned",
+      "to": "queued",
+      "event": "enqueue",
+      "guard": "plan_valid"
+    },
+    {
+      "from": "queued",
+      "to": "implementing",
+      "event": "start",
+      "guard": "deps_resources_lease"
+    },
+    {
+      "from": "implementing",
+      "to": "verifying",
+      "event": "submit_revision",
+      "guard": "revision_artifact"
+    },
+    {
+      "from": "verifying",
+      "to": "verifying",
+      "event": "revision_changed",
+      "guard": "invalidate_evidence"
+    },
+    {
+      "from": "verifying",
+      "to": "in_review",
+      "event": "qa_pass",
+      "guard": "actual_qa_current_revision"
+    },
+    {
+      "from": "verifying",
+      "to": "changes_requested",
+      "event": "qa_fail",
+      "guard": "findings_recorded"
+    },
+    {
+      "from": "in_review",
+      "to": "changes_requested",
+      "event": "review_rejected",
+      "guard": "findings_recorded"
+    },
+    {
+      "from": "changes_requested",
+      "to": "queued",
+      "event": "repair",
+      "guard": "budget_and_scope"
+    },
+    {
+      "from": "in_review",
+      "to": "ready_for_delivery",
+      "event": "review_approved",
+      "guard": "independent_review_current_evidence"
+    },
+    {
+      "from": "ready_for_delivery",
+      "to": "completed",
+      "event": "deliver",
+      "guard": "all_gates_current"
+    },
+    {
+      "from": "ready_for_delivery",
+      "to": "changes_requested",
+      "event": "delivery_rejected",
+      "guard": "findings_recorded"
+    },
+    {
+      "from": "ready_for_delivery",
+      "to": "verifying",
+      "event": "revision_changed",
+      "guard": "invalidate_evidence"
+    },
+    {
+      "from": "in_review",
+      "to": "verifying",
+      "event": "revision_changed",
+      "guard": "invalidate_evidence"
+    },
+    {
+      "from": "pause_requested",
+      "to": "paused",
+      "event": "quiesced",
+      "guard": "verified_stop_or_safe_checkpoint"
+    },
+    {
+      "from": "cancel_requested",
+      "to": "cancelled",
+      "event": "stopped",
+      "guard": "verified_process_stop"
+    },
+    {
+      "from": "cancel_requested",
+      "to": "blocked",
+      "event": "stop_uncertain",
+      "guard": "record_uncertain_effect"
+    },
+    {
+      "from": "pause_requested",
+      "to": "blocked",
+      "event": "pause_uncertain",
+      "guard": "record_uncertain_effect"
+    },
+    {
+      "from": "paused",
+      "to": "discovery",
+      "event": "resume_to_discovery",
+      "guard": "resume_target_matches_and_checkpoint_revalidated"
+    },
+    {
+      "from": "paused",
+      "to": "planned",
+      "event": "resume_to_planned",
+      "guard": "resume_target_matches_and_checkpoint_revalidated"
+    },
+    {
+      "from": "paused",
+      "to": "queued",
+      "event": "resume_to_queued",
+      "guard": "resume_target_matches_and_checkpoint_revalidated"
+    },
+    {
+      "from": "paused",
+      "to": "verifying",
+      "event": "resume_to_verifying",
+      "guard": "resume_target_matches_or_evidence_invalidated"
+    },
+    {
+      "from": "paused",
+      "to": "in_review",
+      "event": "resume_to_in_review",
+      "guard": "resume_target_matches_and_digest_unchanged"
+    },
+    {
+      "from": "paused",
+      "to": "changes_requested",
+      "event": "resume_to_changes_requested",
+      "guard": "resume_target_matches_and_checkpoint_revalidated"
+    },
+    {
+      "from": "paused",
+      "to": "ready_for_delivery",
+      "event": "resume_to_ready_for_delivery",
+      "guard": "resume_target_matches_and_gates_unchanged"
+    },
+    {
+      "from": "blocked",
+      "to": "discovery",
+      "event": "unblock_to_discovery",
+      "guard": "resume_target_matches_and_reconciled"
+    },
+    {
+      "from": "blocked",
+      "to": "planned",
+      "event": "unblock_to_planned",
+      "guard": "resume_target_matches_and_reconciled"
+    },
+    {
+      "from": "blocked",
+      "to": "queued",
+      "event": "unblock_to_queued",
+      "guard": "resume_target_matches_and_reconciled"
+    },
+    {
+      "from": "blocked",
+      "to": "verifying",
+      "event": "unblock_to_verifying",
+      "guard": "resume_target_matches_or_evidence_invalidated"
+    },
+    {
+      "from": "blocked",
+      "to": "in_review",
+      "event": "unblock_to_in_review",
+      "guard": "resume_target_matches_and_digest_unchanged"
+    },
+    {
+      "from": "blocked",
+      "to": "changes_requested",
+      "event": "unblock_to_changes_requested",
+      "guard": "resume_target_matches_and_reconciled"
+    },
+    {
+      "from": "blocked",
+      "to": "ready_for_delivery",
+      "event": "unblock_to_ready_for_delivery",
+      "guard": "resume_target_matches_and_gates_unchanged"
+    },
+    {
+      "from": "discovery",
+      "to": "blocked",
+      "event": "block",
+      "guard": "reason_and_resume_target_recorded"
+    },
+    {
+      "from": "discovery",
+      "to": "pause_requested",
+      "event": "pause",
+      "guard": "authorized_stop_and_resume_target_recorded"
+    },
+    {
+      "from": "discovery",
+      "to": "cancel_requested",
+      "event": "cancel",
+      "guard": "authorized_stop_request"
+    },
+    {
+      "from": "discovery",
+      "to": "failed",
+      "event": "fail",
+      "guard": "terminal_failure_verified"
+    },
+    {
+      "from": "planned",
+      "to": "blocked",
+      "event": "block",
+      "guard": "reason_and_resume_target_recorded"
+    },
+    {
+      "from": "planned",
+      "to": "pause_requested",
+      "event": "pause",
+      "guard": "authorized_stop_and_resume_target_recorded"
+    },
+    {
+      "from": "planned",
+      "to": "cancel_requested",
+      "event": "cancel",
+      "guard": "authorized_stop_request"
+    },
+    {
+      "from": "planned",
+      "to": "failed",
+      "event": "fail",
+      "guard": "terminal_failure_verified"
+    },
+    {
+      "from": "queued",
+      "to": "blocked",
+      "event": "block",
+      "guard": "reason_and_resume_target_recorded"
+    },
+    {
+      "from": "queued",
+      "to": "pause_requested",
+      "event": "pause",
+      "guard": "authorized_stop_and_resume_target_recorded"
+    },
+    {
+      "from": "queued",
+      "to": "cancel_requested",
+      "event": "cancel",
+      "guard": "authorized_stop_request"
+    },
+    {
+      "from": "queued",
+      "to": "failed",
+      "event": "fail",
+      "guard": "terminal_failure_verified"
+    },
+    {
+      "from": "implementing",
+      "to": "blocked",
+      "event": "block",
+      "guard": "reason_and_resume_target_recorded"
+    },
+    {
+      "from": "implementing",
+      "to": "pause_requested",
+      "event": "pause",
+      "guard": "authorized_stop_and_resume_target_recorded"
+    },
+    {
+      "from": "implementing",
+      "to": "cancel_requested",
+      "event": "cancel",
+      "guard": "authorized_stop_request"
+    },
+    {
+      "from": "implementing",
+      "to": "failed",
+      "event": "fail",
+      "guard": "terminal_failure_verified"
+    },
+    {
+      "from": "verifying",
+      "to": "blocked",
+      "event": "block",
+      "guard": "reason_and_resume_target_recorded"
+    },
+    {
+      "from": "verifying",
+      "to": "pause_requested",
+      "event": "pause",
+      "guard": "authorized_stop_and_resume_target_recorded"
+    },
+    {
+      "from": "verifying",
+      "to": "cancel_requested",
+      "event": "cancel",
+      "guard": "authorized_stop_request"
+    },
+    {
+      "from": "verifying",
+      "to": "failed",
+      "event": "fail",
+      "guard": "terminal_failure_verified"
+    },
+    {
+      "from": "in_review",
+      "to": "blocked",
+      "event": "block",
+      "guard": "reason_and_resume_target_recorded"
+    },
+    {
+      "from": "in_review",
+      "to": "pause_requested",
+      "event": "pause",
+      "guard": "authorized_stop_and_resume_target_recorded"
+    },
+    {
+      "from": "in_review",
+      "to": "cancel_requested",
+      "event": "cancel",
+      "guard": "authorized_stop_request"
+    },
+    {
+      "from": "in_review",
+      "to": "failed",
+      "event": "fail",
+      "guard": "terminal_failure_verified"
+    },
+    {
+      "from": "changes_requested",
+      "to": "blocked",
+      "event": "block",
+      "guard": "reason_and_resume_target_recorded"
+    },
+    {
+      "from": "changes_requested",
+      "to": "pause_requested",
+      "event": "pause",
+      "guard": "authorized_stop_and_resume_target_recorded"
+    },
+    {
+      "from": "changes_requested",
+      "to": "cancel_requested",
+      "event": "cancel",
+      "guard": "authorized_stop_request"
+    },
+    {
+      "from": "changes_requested",
+      "to": "failed",
+      "event": "fail",
+      "guard": "terminal_failure_verified"
+    },
+    {
+      "from": "ready_for_delivery",
+      "to": "blocked",
+      "event": "block",
+      "guard": "reason_and_resume_target_recorded"
+    },
+    {
+      "from": "ready_for_delivery",
+      "to": "pause_requested",
+      "event": "pause",
+      "guard": "authorized_stop_and_resume_target_recorded"
+    },
+    {
+      "from": "ready_for_delivery",
+      "to": "cancel_requested",
+      "event": "cancel",
+      "guard": "authorized_stop_request"
+    },
+    {
+      "from": "ready_for_delivery",
+      "to": "failed",
+      "event": "fail",
+      "guard": "terminal_failure_verified"
+    },
+    {
+      "from": "paused",
+      "to": "cancel_requested",
+      "event": "cancel",
+      "guard": "authorized_stop_request"
+    },
+    {
+      "from": "paused",
+      "to": "failed",
+      "event": "fail",
+      "guard": "terminal_failure_verified"
+    },
+    {
+      "from": "blocked",
+      "to": "cancel_requested",
+      "event": "cancel",
+      "guard": "authorized_stop_request"
+    },
+    {
+      "from": "blocked",
+      "to": "failed",
+      "event": "fail",
+      "guard": "terminal_failure_verified"
+    },
+    {
+      "from": "pause_requested",
+      "to": "cancel_requested",
+      "event": "cancel",
+      "guard": "authorized_stop_request"
+    },
+    {
+      "from": "pause_requested",
+      "to": "failed",
+      "event": "fail",
+      "guard": "terminal_failure_verified"
+    }
+  ],
+  "runStates": [
+    "queued",
+    "starting",
+    "running",
+    "waiting",
+    "retry_scheduled",
+    "recovering",
+    "stopping",
+    "succeeded",
+    "failed",
+    "cancelled",
+    "uncertain"
+  ],
+  "approvalStates": [
+    "pending",
+    "approved",
+    "rejected",
+    "expired",
+    "revoked"
+  ],
+  "agentActivity": [
+    "idle",
+    "planning",
+    "coding",
+    "testing",
+    "reviewing",
+    "waiting",
+    "offline",
+    "error"
+  ],
+  "runTransitions": {
+    "queued": [
+      "starting",
+      "cancelled",
+      "failed"
+    ],
+    "starting": [
+      "running",
+      "failed",
+      "stopping",
+      "uncertain"
+    ],
+    "running": [
+      "waiting",
+      "retry_scheduled",
+      "succeeded",
+      "failed",
+      "stopping",
+      "uncertain"
+    ],
+    "waiting": [
+      "running",
+      "retry_scheduled",
+      "failed",
+      "cancelled",
+      "stopping",
+      "uncertain"
+    ],
+    "retry_scheduled": [
+      "starting",
+      "failed",
+      "cancelled",
+      "stopping"
+    ],
+    "recovering": [
+      "running",
+      "succeeded",
+      "failed",
+      "uncertain",
+      "stopping"
+    ],
+    "stopping": [
+      "cancelled",
+      "uncertain"
+    ],
+    "uncertain": [
+      "recovering",
+      "failed",
+      "cancelled"
+    ],
+    "succeeded": [],
+    "failed": [],
+    "cancelled": []
+  },
+  "approvalTransitions": {
+    "pending": [
+      "approved",
+      "rejected",
+      "expired",
+      "revoked"
+    ],
+    "approved": [
+      "expired",
+      "revoked"
+    ],
+    "rejected": [],
+    "expired": [],
+    "revoked": []
+  }
+}

@@ -1,0 +1,1858 @@
+openapi: 3.1.0
+info:
+  title: Virtual AI Company API — proposed V2.2
+  version: 2.2.0-draft
+  description: Logical contracts; no deployed endpoints. Identity, authorization,
+    private local routing and policy mandatory. Zero YAML anchors; all shared models
+    referenced via components with OpenAPI 3.1 discriminated unions.
+security:
+  - bearerAuth: []
+paths:
+  /v1/workspaces:
+    get:
+      operationId: listWorkspaces
+      description: Local workspace read
+      parameters:
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Scoped result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspacePage'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+    post:
+      operationId: createWorkspace
+      description: Local workspace create
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkspaceRequest'
+      responses:
+        '201':
+          description: Created workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/workspaces/{workspaceId}/projects:
+    get:
+      operationId: listProjects
+      description: List scoped projects in a workspace without exposing raw local repository paths
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceIdPath'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Scoped projects page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectPage'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/projects:
+    post:
+      operationId: createProject
+      description: Local project create; repository import is a separate authorized action (repo_ref nullable initially)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProjectRequest'
+      responses:
+        '201':
+          description: Scoped result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectCreated'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/projects/{projectId}/tasks:
+    get:
+      operationId: listTasks
+      description: Local project task list
+      parameters:
+        - $ref: '#/components/parameters/ProjectIdPath'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Scoped result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPage'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+    post:
+      operationId: createTask
+      description: Local project task create
+      parameters:
+        - $ref: '#/components/parameters/ProjectIdPath'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+      responses:
+        '201':
+          description: Created task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/tasks/{taskId}:
+    get:
+      operationId: getTask
+      description: Local project task detail read
+      parameters:
+        - $ref: '#/components/parameters/TaskIdPath'
+      responses:
+        '200':
+          description: Scoped result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/tasks/{taskId}/approvals:
+    get:
+      operationId: listTaskApprovals
+      description: List scoped approvals (including actionDigest) for a task
+      parameters:
+        - $ref: '#/components/parameters/TaskIdPath'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Scoped approvals list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalPage'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/tasks/{taskId}/approvals/{approvalId}/decision:
+    post:
+      operationId: resolveApproval
+      description: Authorized approver records decision against current actionDigest and revision
+      parameters:
+        - $ref: '#/components/parameters/TaskIdPath'
+        - $ref: '#/components/parameters/ApprovalIdPath'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveApprovalRequest'
+      responses:
+        '200':
+          description: Resolved approval
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalSummary'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/tasks/{taskId}/reviews:
+    get:
+      operationId: listTaskReviews
+      description: List recorded Tech Lead reviews for a task
+      parameters:
+        - $ref: '#/components/parameters/TaskIdPath'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Scoped reviews page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewPage'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+    post:
+      operationId: recordReview
+      description: Independent Tech Lead review bound to immutable revision, sourceDigest and evidenceDigest (reviewer != author)
+      parameters:
+        - $ref: '#/components/parameters/TaskIdPath'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordReviewRequest'
+      responses:
+        '201':
+          description: Recorded review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSummary'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/tasks/{taskId}/evidence:
+    get:
+      operationId: listTaskEvidence
+      description: List QA and verification evidence digests for a task without exposing raw host filesystem paths
+      parameters:
+        - $ref: '#/components/parameters/TaskIdPath'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Scoped evidence page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidencePage'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/tasks/{taskId}/delivery:
+    get:
+      operationId: getDelivery
+      description: Local project read; reviewed delivery manifest only
+      parameters:
+        - $ref: '#/components/parameters/TaskIdPath'
+      responses:
+        '200':
+          description: Scoped result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryManifest'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/runners/{runnerId}/commands:
+    post:
+      operationId: submitCommand
+      description: Runner/device/project scoped durable command; no remote shell
+      parameters:
+        - $ref: '#/components/parameters/RunnerIdPath'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitCommandRequest'
+      responses:
+        '202':
+          description: Accepted receipt, not completed work
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandReceipt'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/runners/{runnerId}/commands/{commandId}:
+    get:
+      operationId: getCommand
+      description: Runner/device/project command status read
+      parameters:
+        - $ref: '#/components/parameters/RunnerIdPath'
+        - $ref: '#/components/parameters/CommandIdPath'
+      responses:
+        '200':
+          description: Scoped result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandReceipt'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/offices/{officeId}/join:
+    post:
+      operationId: joinOffice
+      description: Verified identity plus invite/admission policy
+      parameters:
+        - $ref: '#/components/parameters/OfficeIdPath'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinOfficeRequest'
+      responses:
+        '202':
+          description: Accepted admission receipt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinOfficeReceipt'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/offices/{officeId}/snapshot:
+    get:
+      operationId: officeSnapshot
+      description: Current office membership snapshot (admitted members only)
+      parameters:
+        - $ref: '#/components/parameters/OfficeIdPath'
+      responses:
+        '200':
+          description: Scoped result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeSnapshot'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/offices/{officeId}/messages:
+    get:
+      operationId: listOfficeMessages
+      description: Paginated durable chat history for a permitted room (roomId) or DM thread (peerId); supplying both roomId and peerId returns 400
+      parameters:
+        - $ref: '#/components/parameters/OfficeIdPath'
+        - name: roomId
+          in: query
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - name: peerId
+          in: query
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Scoped messages page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeMessagePage'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+    post:
+      operationId: sendMessage
+      description: Current admitted sender plus room/DM grant
+      parameters:
+        - $ref: '#/components/parameters/OfficeIdPath'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '201':
+          description: Created message receipt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdResponse'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/notifications:
+    get:
+      operationId: listNotifications
+      description: Recipient-scoped notifications read
+      parameters:
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Scoped result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPage'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/notifications/{notificationId}/read:
+    post:
+      operationId: markNotificationRead
+      description: Recipient marks notification as read
+      parameters:
+        - $ref: '#/components/parameters/NotificationIdPath'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Updated notification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/projects/{projectId}/snapshot:
+    get:
+      operationId: projectSnapshot
+      description: Local or explicitly allowed summary snapshot paged under a consistent cursor
+      parameters:
+        - $ref: '#/components/parameters/ProjectIdPath'
+        - name: pageCursor
+          in: query
+          schema:
+            $ref: '#/components/schemas/Cursor'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Scoped result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSnapshot'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/projects/{projectId}/events:
+    get:
+      operationId: replayProjectEvents
+      description: Local authoritative replay of permitted durable project events after opaque cursor; permission/retention revalidation; expired/pruned cursor returns 410 Gone to trigger snapshot resync. No ephemeral world, office or raw private artifacts.
+      parameters:
+        - $ref: '#/components/parameters/ProjectIdPath'
+        - name: cursor
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Cursor'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Scoped durable project events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectEventPage'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '410':
+          $ref: '#/components/responses/CursorExpiredError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+        pattern: '^[A-Za-z0-9._:-]+$'
+    CursorQuery:
+      name: cursor
+      in: query
+      schema:
+        $ref: '#/components/schemas/Cursor'
+    LimitQuery:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    WorkspaceIdPath:
+      name: workspaceId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    ProjectIdPath:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    TaskIdPath:
+      name: taskId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    ApprovalIdPath:
+      name: approvalId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    RunnerIdPath:
+      name: runnerId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    CommandIdPath:
+      name: commandId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    OfficeIdPath:
+      name: officeId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    NotificationIdPath:
+      name: notificationId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+  responses:
+    ProblemError:
+      description: Structured RFC 9457 error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    CursorExpiredError:
+      description: Replay cursor expired or pruned beyond retention window; client must fetch a fresh projectSnapshot
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    RateLimitError:
+      description: Rate limit exceeded; Retry-After header carries delta-seconds matching Problem.retryAfter
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+    DateTime:
+      type: string
+      format: date-time
+    NonNegInt:
+      type: integer
+      minimum: 0
+    PosInt:
+      type: integer
+      minimum: 1
+    ShortText:
+      type: string
+      minLength: 1
+      maxLength: 256
+    SafeSummary:
+      type: string
+      minLength: 1
+      maxLength: 512
+    Sha256Hex:
+      type: string
+      pattern: '^[a-f0-9]{64}$'
+    Cursor:
+      type: string
+      minLength: 1
+      maxLength: 2048
+    NullableCursor:
+      anyOf:
+        - $ref: '#/components/schemas/Cursor'
+        - type: 'null'
+    IdResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+      required:
+        - id
+    Problem:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          $ref: '#/components/schemas/ShortText'
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        category:
+          type: string
+          enum:
+            - transient
+            - permanent
+            - resource
+            - quality
+            - security
+            - uncertain
+        code:
+          $ref: '#/components/schemas/ShortText'
+        correlationId:
+          $ref: '#/components/schemas/Uuid'
+        retriable:
+          type: boolean
+        retryAfter:
+          type: integer
+          minimum: 0
+        instance:
+          type: string
+          format: uri-reference
+        detail:
+          type: string
+          maxLength: 1024
+      required:
+        - type
+        - title
+        - status
+        - category
+        - code
+        - correlationId
+        - retriable
+    WorkspaceKind:
+      type: string
+      enum:
+        - personal
+        - shared
+    ControlMode:
+      type: string
+      enum:
+        - autopilot
+        - copilot
+        - manual
+    Workspace:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          $ref: '#/components/schemas/ShortText'
+        kind:
+          $ref: '#/components/schemas/WorkspaceKind'
+      required:
+        - id
+        - name
+        - kind
+    WorkspacePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Workspace'
+        nextCursor:
+          $ref: '#/components/schemas/NullableCursor'
+      required:
+        - items
+        - nextCursor
+    CreateWorkspaceRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: '#/components/schemas/ShortText'
+        kind:
+          $ref: '#/components/schemas/WorkspaceKind'
+      required:
+        - name
+        - kind
+    ProjectSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        workspaceId:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          $ref: '#/components/schemas/ShortText'
+        hasRepository:
+          type: boolean
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+        - id
+        - workspaceId
+        - name
+        - hasRepository
+        - revision
+        - createdAt
+    ProjectPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ProjectSummary'
+        nextCursor:
+          $ref: '#/components/schemas/NullableCursor'
+      required:
+        - items
+        - nextCursor
+    CreateProjectRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        workspaceId:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          $ref: '#/components/schemas/ShortText'
+      required:
+        - workspaceId
+        - name
+    ProjectCreated:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+      required:
+        - id
+        - revision
+    TaskState:
+      type: string
+      enum:
+        - blocked
+        - cancel_requested
+        - cancelled
+        - changes_requested
+        - completed
+        - discovery
+        - draft
+        - failed
+        - implementing
+        - in_review
+        - pause_requested
+        - paused
+        - planned
+        - queued
+        - ready_for_delivery
+        - verifying
+    ResumeTargetState:
+      type: string
+      enum:
+        - discovery
+        - planned
+        - queued
+        - verifying
+        - in_review
+        - changes_requested
+        - ready_for_delivery
+    AgentActivity:
+      type: string
+      enum:
+        - idle
+        - planning
+        - coding
+        - testing
+        - reviewing
+        - waiting
+        - offline
+        - error
+    ApprovalState:
+      type: string
+      enum:
+        - pending
+        - approved
+        - rejected
+        - expired
+        - revoked
+    ResolvedApprovalState:
+      type: string
+      enum:
+        - approved
+        - rejected
+        - expired
+        - revoked
+    ReviewOutcome:
+      type: string
+      enum:
+        - approved
+        - changes_requested
+    CommandState:
+      type: string
+      enum:
+        - accepted
+        - running
+        - succeeded
+        - failed
+        - uncertain
+        - cancelled
+    TaskSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        projectId:
+          $ref: '#/components/schemas/Uuid'
+        controlMode:
+          $ref: '#/components/schemas/ControlMode'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        stateVersion:
+          $ref: '#/components/schemas/NonNegInt'
+        state:
+          $ref: '#/components/schemas/TaskState'
+        cancelIntent:
+          type: boolean
+        resumeTargetState:
+          anyOf:
+            - $ref: '#/components/schemas/ResumeTargetState'
+            - type: 'null'
+        repairCount:
+          $ref: '#/components/schemas/NonNegInt'
+        updatedAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+        - id
+        - projectId
+        - controlMode
+        - revision
+        - stateVersion
+        - state
+        - cancelIntent
+        - repairCount
+        - updatedAt
+    TaskDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        projectId:
+          $ref: '#/components/schemas/Uuid'
+        requirement:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        controlMode:
+          $ref: '#/components/schemas/ControlMode'
+        state:
+          $ref: '#/components/schemas/TaskState'
+        cancelIntent:
+          type: boolean
+        resumeTargetState:
+          anyOf:
+            - $ref: '#/components/schemas/ResumeTargetState'
+            - type: 'null'
+        pauseOrBlockReason:
+          type:
+            - string
+            - 'null'
+          maxLength: 512
+        repairCount:
+          $ref: '#/components/schemas/NonNegInt'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        stateVersion:
+          $ref: '#/components/schemas/NonNegInt'
+        workflowVersion:
+          $ref: '#/components/schemas/PosInt'
+        sourceDigest:
+          anyOf:
+            - $ref: '#/components/schemas/Sha256Hex'
+            - type: 'null'
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+        updatedAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+        - id
+        - projectId
+        - requirement
+        - controlMode
+        - state
+        - cancelIntent
+        - repairCount
+        - revision
+        - stateVersion
+        - workflowVersion
+        - createdAt
+        - updatedAt
+    TaskPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/TaskSummary'
+        nextCursor:
+          $ref: '#/components/schemas/NullableCursor'
+      required:
+        - items
+        - nextCursor
+    CreateTaskRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        requirement:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        controlMode:
+          $ref: '#/components/schemas/ControlMode'
+      required:
+        - requirement
+    ApprovalSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        taskId:
+          $ref: '#/components/schemas/Uuid'
+        actionDigest:
+          $ref: '#/components/schemas/Sha256Hex'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        state:
+          $ref: '#/components/schemas/ApprovalState'
+        expiresAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+        - id
+        - taskId
+        - actionDigest
+        - revision
+        - state
+        - expiresAt
+    ApprovalPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ApprovalSummary'
+        nextCursor:
+          $ref: '#/components/schemas/NullableCursor'
+      required:
+        - items
+        - nextCursor
+    ResolveApprovalRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        actionDigest:
+          $ref: '#/components/schemas/Sha256Hex'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        decision:
+          type: string
+          enum:
+            - approved
+            - rejected
+      required:
+        - actionDigest
+        - revision
+        - decision
+    RecordReviewRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        sourceDigest:
+          $ref: '#/components/schemas/Sha256Hex'
+        evidenceDigest:
+          $ref: '#/components/schemas/Sha256Hex'
+        outcome:
+          $ref: '#/components/schemas/ReviewOutcome'
+        summary:
+          $ref: '#/components/schemas/SafeSummary'
+      required:
+        - revision
+        - sourceDigest
+        - evidenceDigest
+        - outcome
+        - summary
+    ReviewSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        taskId:
+          $ref: '#/components/schemas/Uuid'
+        reviewerId:
+          $ref: '#/components/schemas/Uuid'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        sourceDigest:
+          $ref: '#/components/schemas/Sha256Hex'
+        evidenceDigest:
+          $ref: '#/components/schemas/Sha256Hex'
+        outcome:
+          $ref: '#/components/schemas/ReviewOutcome'
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+        - id
+        - taskId
+        - reviewerId
+        - revision
+        - sourceDigest
+        - evidenceDigest
+        - outcome
+        - createdAt
+    ReviewPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ReviewSummary'
+        nextCursor:
+          $ref: '#/components/schemas/NullableCursor'
+      required:
+        - items
+        - nextCursor
+    EvidenceSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        taskId:
+          $ref: '#/components/schemas/Uuid'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        kind:
+          $ref: '#/components/schemas/ShortText'
+        digest:
+          $ref: '#/components/schemas/Sha256Hex'
+        passed:
+          type: boolean
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+        - id
+        - taskId
+        - revision
+        - kind
+        - digest
+        - passed
+        - createdAt
+    EvidencePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EvidenceSummary'
+        nextCursor:
+          $ref: '#/components/schemas/NullableCursor'
+      required:
+        - items
+        - nextCursor
+    DeliveryManifest:
+      type: object
+      additionalProperties: false
+      properties:
+        taskId:
+          $ref: '#/components/schemas/Uuid'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        manifestDigest:
+          $ref: '#/components/schemas/Sha256Hex'
+        reviewId:
+          $ref: '#/components/schemas/Uuid'
+      required:
+        - taskId
+        - revision
+        - manifestDigest
+        - reviewId
+    SubmitCommandRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        commandId:
+          $ref: '#/components/schemas/Uuid'
+        projectId:
+          $ref: '#/components/schemas/Uuid'
+        taskId:
+          $ref: '#/components/schemas/Uuid'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        expectedStateVersion:
+          $ref: '#/components/schemas/NonNegInt'
+        expiresAt:
+          $ref: '#/components/schemas/DateTime'
+        action:
+          type: string
+          enum:
+            - start
+            - pause
+            - resume
+            - unblock
+            - repair
+            - deliver
+            - cancel
+            - reconcile
+      required:
+        - commandId
+        - projectId
+        - taskId
+        - revision
+        - expiresAt
+        - action
+    CommandReceipt:
+      type: object
+      additionalProperties: false
+      properties:
+        commandId:
+          $ref: '#/components/schemas/Uuid'
+        state:
+          $ref: '#/components/schemas/CommandState'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+      required:
+        - commandId
+        - state
+        - revision
+    JoinOfficeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        invitationProof:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required:
+        - invitationProof
+    JoinOfficeReceipt:
+      type: object
+      additionalProperties: false
+      properties:
+        membershipId:
+          $ref: '#/components/schemas/Uuid'
+        officeId:
+          $ref: '#/components/schemas/Uuid'
+        status:
+          type: string
+          enum:
+            - pending
+            - admitted
+      required:
+        - membershipId
+        - officeId
+        - status
+    OfficeRoomSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          $ref: '#/components/schemas/ShortText'
+      required:
+        - id
+        - name
+    OfficeSnapshot:
+      type: object
+      additionalProperties: false
+      properties:
+        officeId:
+          $ref: '#/components/schemas/Uuid'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        rooms:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/OfficeRoomSummary'
+      required:
+        - officeId
+        - revision
+        - rooms
+    SendMessageRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        roomId:
+          $ref: '#/components/schemas/Uuid'
+        recipientId:
+          $ref: '#/components/schemas/Uuid'
+      required:
+        - body
+      oneOf:
+        - required:
+            - roomId
+          not:
+            required:
+              - recipientId
+        - required:
+            - recipientId
+          not:
+            required:
+              - roomId
+    OfficeMessage:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        officeId:
+          $ref: '#/components/schemas/Uuid'
+        roomId:
+          anyOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        senderId:
+          $ref: '#/components/schemas/Uuid'
+        recipientId:
+          anyOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        body:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+        - id
+        - officeId
+        - senderId
+        - body
+        - createdAt
+    OfficeMessagePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/OfficeMessage'
+        nextCursor:
+          $ref: '#/components/schemas/NullableCursor'
+      required:
+        - items
+        - nextCursor
+    Notification:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        kind:
+          $ref: '#/components/schemas/ShortText'
+        summary:
+          $ref: '#/components/schemas/SafeSummary'
+        read:
+          type: boolean
+      required:
+        - id
+        - kind
+        - summary
+        - read
+    NotificationPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Notification'
+        nextCursor:
+          $ref: '#/components/schemas/NullableCursor'
+      required:
+        - items
+        - nextCursor
+    ProjectSnapshot:
+      type: object
+      additionalProperties: false
+      properties:
+        projectId:
+          $ref: '#/components/schemas/Uuid'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        cursor:
+          $ref: '#/components/schemas/Cursor'
+        tasks:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/TaskSummary'
+        nextPageCursor:
+          $ref: '#/components/schemas/NullableCursor'
+      required:
+        - projectId
+        - revision
+        - cursor
+        - tasks
+        - nextPageCursor
+    EnvelopeBase:
+      type: object
+      properties:
+        schemaVersion:
+          type: integer
+          enum:
+            - 1
+        eventId:
+          $ref: '#/components/schemas/Uuid'
+        type:
+          type: string
+        scopeId:
+          $ref: '#/components/schemas/Uuid'
+        aggregateId:
+          $ref: '#/components/schemas/Uuid'
+        sequence:
+          $ref: '#/components/schemas/NonNegInt'
+        correlationId:
+          $ref: '#/components/schemas/Uuid'
+        occurredAt:
+          $ref: '#/components/schemas/DateTime'
+        payload:
+          type: object
+        authorityEpoch:
+          $ref: '#/components/schemas/PosInt'
+      required:
+        - schemaVersion
+        - eventId
+        - type
+        - scopeId
+        - aggregateId
+        - sequence
+        - correlationId
+        - occurredAt
+        - payload
+        - authorityEpoch
+    AgentStatePayload:
+      type: object
+      additionalProperties: false
+      properties:
+        agentId:
+          $ref: '#/components/schemas/Uuid'
+        activity:
+          $ref: '#/components/schemas/AgentActivity'
+      required:
+        - agentId
+        - activity
+    TaskStatusPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        taskId:
+          $ref: '#/components/schemas/Uuid'
+        state:
+          $ref: '#/components/schemas/TaskState'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        stateVersion:
+          $ref: '#/components/schemas/NonNegInt'
+        resumeTargetState:
+          anyOf:
+            - $ref: '#/components/schemas/ResumeTargetState'
+            - type: 'null'
+      required:
+        - taskId
+        - state
+        - revision
+        - stateVersion
+    ApprovalRequestedPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        approvalId:
+          $ref: '#/components/schemas/Uuid'
+        taskId:
+          $ref: '#/components/schemas/Uuid'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        actionDigest:
+          $ref: '#/components/schemas/Sha256Hex'
+        summary:
+          $ref: '#/components/schemas/SafeSummary'
+        expiresAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+        - approvalId
+        - taskId
+        - revision
+        - actionDigest
+        - summary
+        - expiresAt
+    ApprovalResolvedPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        approvalId:
+          $ref: '#/components/schemas/Uuid'
+        state:
+          $ref: '#/components/schemas/ResolvedApprovalState'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+      required:
+        - approvalId
+        - state
+        - revision
+    ReviewRecordedPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        reviewId:
+          $ref: '#/components/schemas/Uuid'
+        taskId:
+          $ref: '#/components/schemas/Uuid'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+        outcome:
+          $ref: '#/components/schemas/ReviewOutcome'
+      required:
+        - reviewId
+        - taskId
+        - revision
+        - outcome
+    CommandReceiptPayload:
+      type: object
+      additionalProperties: false
+      properties:
+        commandId:
+          $ref: '#/components/schemas/Uuid'
+        state:
+          $ref: '#/components/schemas/CommandState'
+        revision:
+          $ref: '#/components/schemas/NonNegInt'
+      required:
+        - commandId
+        - state
+        - revision
+    AgentStateEvent:
+      allOf:
+        - $ref: '#/components/schemas/EnvelopeBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - agent.state
+            payload:
+              $ref: '#/components/schemas/AgentStatePayload'
+      unevaluatedProperties: false
+    TaskStatusEvent:
+      allOf:
+        - $ref: '#/components/schemas/EnvelopeBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - task.status
+            payload:
+              $ref: '#/components/schemas/TaskStatusPayload'
+      unevaluatedProperties: false
+    ApprovalRequestedEvent:
+      allOf:
+        - $ref: '#/components/schemas/EnvelopeBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - approval.requested
+            payload:
+              $ref: '#/components/schemas/ApprovalRequestedPayload'
+      unevaluatedProperties: false
+    ApprovalResolvedEvent:
+      allOf:
+        - $ref: '#/components/schemas/EnvelopeBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - approval.resolved
+            payload:
+              $ref: '#/components/schemas/ApprovalResolvedPayload'
+      unevaluatedProperties: false
+    ReviewRecordedEvent:
+      allOf:
+        - $ref: '#/components/schemas/EnvelopeBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - review.recorded
+            payload:
+              $ref: '#/components/schemas/ReviewRecordedPayload'
+      unevaluatedProperties: false
+    CommandReceiptEvent:
+      allOf:
+        - $ref: '#/components/schemas/EnvelopeBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - command.receipt
+            payload:
+              $ref: '#/components/schemas/CommandReceiptPayload'
+      unevaluatedProperties: false
+    ProjectEventEnvelope:
+      oneOf:
+        - $ref: '#/components/schemas/AgentStateEvent'
+        - $ref: '#/components/schemas/TaskStatusEvent'
+        - $ref: '#/components/schemas/ApprovalRequestedEvent'
+        - $ref: '#/components/schemas/ApprovalResolvedEvent'
+        - $ref: '#/components/schemas/ReviewRecordedEvent'
+        - $ref: '#/components/schemas/CommandReceiptEvent'
+      discriminator:
+        propertyName: type
+        mapping:
+          agent.state: '#/components/schemas/AgentStateEvent'
+          task.status: '#/components/schemas/TaskStatusEvent'
+          approval.requested: '#/components/schemas/ApprovalRequestedEvent'
+          approval.resolved: '#/components/schemas/ApprovalResolvedEvent'
+          review.recorded: '#/components/schemas/ReviewRecordedEvent'
+          command.receipt: '#/components/schemas/CommandReceiptEvent'
+    ProjectEventPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ProjectEventEnvelope'
+        nextCursor:
+          $ref: '#/components/schemas/NullableCursor'
+      required:
+        - items
+        - nextCursor
