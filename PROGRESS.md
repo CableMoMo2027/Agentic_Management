@@ -1,13 +1,13 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 IN_PROGRESS** (`P03-01` DONE at `e1ff28a`, `P03-02` DONE at `1d08b8f`, `P03-03` DONE with independent Tech Lead approval & `AC-01/02/03`, `REC-04` verification; next: `P03-04`).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`P03-01..04` all independently Tech Lead `APPROVED`; 12/12 real Postgres 16 + Docker + Git suites PASS; next: `P04-01` Engineering Workspace Frontend).
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
 | 01 | DONE | `P01-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 4/4 real Postgres 16 suites PASS) |
 | 02 | DONE | `P02-01..04` DONE (`ec41fda`, all 4 independently Tech Lead `APPROVED`; `SB-01..05/07..10`, `SEC-03/06/08/12/15`, `REC-01/02/03/07/10` PASS) |
-| 03 | IN_PROGRESS | `P03-01` (`e1ff28a`), `P03-02` (`1d08b8f`), `P03-03` DONE (Independent Tech Lead `APPROVED`, `AC-01/02/03`, `REC-04/05`, `SEC-02/05/07/10`, `PERF-08` PASS; 11/11 integration suites PASS); `P03-04` NOT_STARTED |
+| 03 | DONE | `P03-01..04` DONE (all 4 independently Tech Lead `APPROVED`; `AC-01/02/03`, `SEC-02/05/07/10/12`, `REC-04/05`, `PERF-08` PASS; 12/12 integration suites PASS) |
 | 04 | NOT_STARTED | None |
 | 05 | NOT_STARTED | None |
 | 06 | NOT_STARTED | None |
@@ -291,4 +291,20 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `npm run test:governance` -> exit `0` (15/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P03-03` files and real integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 `escalateTaskToBlocked` guard/audit & MINOR-2 DB-backed external approval check tracked for follow-up hardening). Status: `DONE` (15/36 tasks DONE). Next task: `P03-04` (Verify lifecycle invariants and resource admission — final task of Phase 03, unlocks Phase 04 Frontend).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P03-03` files and real integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 `escalateTaskToBlocked` guard/audit & MINOR-2 DB-backed external approval check tracked for follow-up hardening). Status: `DONE` (15/36 tasks DONE). Committed on `main` at `f6ee13969af92471bdd2e63db7df4332fceca5d6`.
+
+## Session 2026-12-07 (17) — P03-04 Verify Lifecycle Invariants & Phase 03 Exit (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P03-04`, branch `main`, base commit `f6ee13969af92471bdd2e63db7df4332fceca5d6`.
+- Actual scope & Decision IDs: Implemented `apps/runner/src/lifecycle-invariants.ts` (`loadLifecycleContract` reading `contracts/schemas/lifecycle.json`, `isTaskTransitionAllowed`, `assertValidTaskTransition`, `assertValidResumeTarget`, `assertNoCycleInDag`); closed prior minor hardening (`P03-02` MINOR-1 `</untrusted_data` escaping in `memory-skills-discovery.ts` & `P03-03` MINOR-1 `escalateTaskToBlocked` state/cancel guard + `task.escalated_blocked` audit event in `project-delivery.ts`); verified exhaustive 16×16 transition matrix (72/72 allowed, zero terminal exits, 150+ forbidden shortcuts), 4-node multi-hop DAG cycle rejection on real Postgres 16, multi-author `SEC-12` reviewer independence, and 45-case `PERF-08` resource admission property matrix across 8GB/16GB/32GB tiers in `tests/integration/p03-04-lifecycle-invariants.integration.test.ts`. Decisions: `065 066 068 069`.
+- Lockfile digest (`bun.lock` SHA-256): `3E6AFCF75897AFC10224A986E554486DE0376E28AA771B9937426D7FD5B20026` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm run test:integration` -> exit `0` (12/12 suites, 36/36 tests PASS)
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 76 files 0 warnings + ESLint boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `npm run test:governance` -> exit `0` (16/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P03-04` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors; Phase 03 exit confirmed). Status: `DONE` (**Phase 03 DONE**, 16/36 tasks DONE). Next task: `P04-01` (Authorized editor and diff — Phase 04 Engineering Workspace Frontend).

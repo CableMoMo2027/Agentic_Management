@@ -1,6 +1,6 @@
 # Phase 03 — Multi-agent Engineering Engine
 
-**Status:** IN_PROGRESS. Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** DONE. Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P03-01 — Six-role scheduling and collaboration
 
@@ -49,7 +49,7 @@
 
 ## P03-04 — Verify lifecycle invariants and resource admission
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P03-03
 - Decisions: 065 066 068 069
 - Relevant specifications: [AGENT_STATE_MACHINE](../docs/specifications/AGENT_STATE_MACHINE.md), [TRANSITION_GUARDS](../docs/specifications/TRANSITION_GUARDS.md), [PERFORMANCE_BUDGET](../docs/specifications/PERFORMANCE_BUDGET.md), [RECOVERY_PROTOCOL](../docs/specifications/RECOVERY_PROTOCOL.md)

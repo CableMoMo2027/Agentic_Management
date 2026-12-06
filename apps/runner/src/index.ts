@@ -89,6 +89,15 @@ export {
 } from './git-worktree.js';
 export { acquireOrRenewLease, type RunnerLease, transferLease } from './lease-manager.js';
 export {
+  assertNoCycleInDag,
+  assertValidResumeTarget,
+  assertValidTaskTransition,
+  isTaskTransitionAllowed,
+  type LifecycleContractSpec,
+  type LifecycleTransitionSpec,
+  loadLifecycleContract,
+} from './lifecycle-invariants.js';
+export {
   type LocalRunnerServerOptions,
   type RunningLocalRunnerServer,
   startLocalRunnerServer,

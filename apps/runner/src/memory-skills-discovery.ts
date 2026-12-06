@@ -403,13 +403,16 @@ export function buildSafePromptContext(
     }
   };
 
+  const escapeDelimiter = (text: string) =>
+    text.replace(/<\/untrusted_data/gi, '&lt;/untrusted_data');
+
   for (const entry of entries) {
     scanForInjection(`memory:${entry.id}`, entry.content);
     if (entry.trustTier === 'verified_fact') {
       verifiedFacts.push(`[verified_fact id=${entry.id}] ${entry.content}`);
     } else {
       untrustedDataBlocks.push(
-        `<untrusted_data authority="none" tier="${entry.trustTier}" id="${entry.id}">${entry.content}</untrusted_data>`,
+        `<untrusted_data authority="none" tier="${entry.trustTier}" id="${entry.id}">${escapeDelimiter(entry.content)}</untrusted_data>`,
       );
     }
   }
@@ -417,7 +420,7 @@ export function buildSafePromptContext(
   for (const excerpt of untrustedRepoExcerpts) {
     scanForInjection(`repo:${excerpt.source}`, excerpt.content);
     untrustedDataBlocks.push(
-      `<untrusted_data authority="none" source="${excerpt.source}">${excerpt.content}</untrusted_data>`,
+      `<untrusted_data authority="none" source="${excerpt.source}">${escapeDelimiter(excerpt.content)}</untrusted_data>`,
     );
   }
 

@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { ControlMode } from '@agentic-management/contracts';
 import {
   and,
+  auditEvents,
   type DbActorContext,
   type EngDatabase,
   eq,
@@ -113,7 +115,7 @@ async function escalateTaskToBlocked(
   reason: string,
 ): Promise<void> {
   await withActorTransaction(db, actor, async (tx) => {
-    await tx
+    const updated = await tx
       .update(tasks)
       .set({
         state: 'blocked',
@@ -122,7 +124,30 @@ async function escalateTaskToBlocked(
         stateVersion: sql`${tasks.stateVersion} + 1`,
         updatedAt: sql`now()`,
       })
-      .where(and(eq(tasks.projectId, projectId), eq(tasks.id, taskId)));
+      .where(
+        and(
+          eq(tasks.projectId, projectId),
+          eq(tasks.id, taskId),
+          eq(tasks.state, 'changes_requested'),
+          eq(tasks.cancelIntent, false),
+        ),
+      )
+      .returning({ stateVersion: tasks.stateVersion });
+
+    if (updated[0]) {
+      await tx.insert(auditEvents).values({
+        id: randomUUID(),
+        projectId,
+        actorRef: `principal:${actor.principalId}`,
+        action: 'task.escalated_blocked',
+        correlationId: randomUUID(),
+        safeDetails: {
+          taskId,
+          reason: reason.slice(0, 200),
+          stateVersion: updated[0].stateVersion,
+        },
+      });
+    }
   });
 }
 
