@@ -1,12 +1,12 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 IN_PROGRESS** (`P02-01` DONE at `6986595`, `P02-02` DONE with independent Tech Lead approval & `REC-01` verification; next: `P02-03`).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 IN_PROGRESS** (`P02-01` DONE at `6986595`, `P02-02` DONE at `ad5dc13`, `P02-03` DONE with independent Tech Lead approval & `SEC-03/12`, `REC-02/03/07` verification; next: `P02-04`).
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
 | 01 | DONE | `P01-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 4/4 real Postgres 16 suites PASS) |
-| 02 | IN_PROGRESS | `P02-01` (`6986595`) & `P02-02` DONE (Independent Tech Lead `APPROVED`, `REC-01` PASS); `P02-03..04` NOT_STARTED |
+| 02 | IN_PROGRESS | `P02-01` (`6986595`), `P02-02` (`ad5dc13`), `P02-03` DONE (Independent Tech Lead `APPROVED`, `SEC-03/12` & `REC-01/02/03/07` PASS); `P02-04` NOT_STARTED |
 | 03 | NOT_STARTED | None |
 | 04 | NOT_STARTED | None |
 | 05 | NOT_STARTED | None |
@@ -211,4 +211,20 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `uv run validation/validate_documents.py` -> exit `0`
 - Tests not run & why: External commercial provider API calls (OpenAI/Anthropic/Gemini/OpenRouter require Owner BYOK keys; explicitly distinguished as `deterministic-fixture` vs local HTTP OpenAI-compatible server, no fabricated live cloud provider claims; full 5-provider live matrix scheduled in `P06-01`).
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P02-02` working tree and issued `VERDICT: APPROVED` (BLOCKER-1 scrubbed `run_test` env + MINOR-1/2 resolved). Status: `DONE` (10/36 tasks DONE). Next task: `P02-03` (Checkpoint and reviewed delivery — QA evidence, independent Tech Lead review gate, stale review invalidation, `SEC-03/12`, `REC-02/03/07`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P02-02` working tree and issued `VERDICT: APPROVED` (BLOCKER-1 scrubbed `run_test` env + MINOR-1/2 resolved). Status: `DONE` (10/36 tasks DONE). Committed on `main` at `ad5dc1318da0739687b8ae0ed055195148a2e119`.
+
+## Session 2026-12-07 (12) — P02-03 Checkpoint and Reviewed Delivery (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P02-03`, branch `main`, base commit `ad5dc1318da0739687b8ae0ed055195148a2e119`.
+- Actual scope & Decision IDs: Extended `packages/database/src/schema/eng.ts` with Drizzle tables for `task_revisions`, `revision_authors`, `evidence`, `reviews`, `approvals`, `deliveries`; implemented `apps/runner/src/delivery-workflow.ts` covering atomic `openSync('wx', 0o600)` + `fsyncSync` + `renameSync` artifact writes, key-sorted `canonicalJsonStringify` checkpoint hashing invariant to PostgreSQL `jsonb` key reordering, `REC-03` dual disk+DB SHA-256 checkpoint verification, `REC-07` permanent `cancel_intent = true` non-resume & terminal-state transition guards, `REC-02` side-effect durable command crash-window reconciliation blocking blind replay, `submitTaskRevision` with automatic stale approval revocation on `revision_changed`, `recordQaEvidence` disk digest verification, `submitIndependentReview` enforcing distinct reviewer (`reviewer_id` not in `revision_authors`, backed by DB trigger `trg_prevent_self_review` and RLS) + passing QA digest match, `requestHumanApproval`/`decideHumanApproval` enforcing `actor_kind = 'human'` and PostgreSQL `now()` expiry, and `deliverReviewedTask` enforcing `all_gates_current` + `base_commit_sha` check + immutable `eng.deliveries`; verified in `tests/integration/p02-03-checkpoint-delivery.integration.test.ts`. Decisions: `006 012 015 019 054 059 065 069 002`.
+- Lockfile digest (`bun.lock` SHA-256): `3E6AFCF75897AFC10224A986E554486DE0376E28AA771B9937426D7FD5B20026` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm run test:integration` -> exit `0` (7/7 suites, 18/18 tests PASS in 15.17s: end-to-end real `runAgentToolLoop` + Git worktree diff + real `node --test` + verified checkpoint + QA evidence + distinct Independent Tech Lead review + human approval + immutable delivery + terminal-state guard; `SEC-03`/`SEC-12` tampered QA/review/approval digests, service + direct-SQL `SELF_REVIEW_FORBIDDEN`, unapproved review `deliveries` FK, stale `base_commit_sha`; `revision_changed` automatic approval revocation & stale delivery rejection; `REC-02` `uncertain` crash-window non-replay + `unknown` block + `applied` reconciliation; `REC-03` 1-byte disk corruption `CHECKPOINT_CORRUPTED` + `REC-07` `cancel_intent` non-resume; plus `P01-01..04` & `P02-01..02` regression PASS)
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 66 files 0 warnings + ESLint boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `npm run test:governance` -> exit `0` (11/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P02-03` working tree (after fixing BLOCKER-1 terminal-state guards on `transitionTaskToImplementing`/`requestTaskCancellation` + MINOR-1 dead rolled-back update) and issued `VERDICT: APPROVED`. Status: `DONE` (11/36 tasks DONE). Next task: `P02-04` (Fault injection for local execution — `REC-01/02/03/07/10`, `SB-07`, plus `P02-01` MINOR-1/2 hardening).

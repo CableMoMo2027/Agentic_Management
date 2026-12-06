@@ -203,6 +203,86 @@ export const auditEvents = engSchema.table('audit_events', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const taskRevisions = engSchema.table('task_revisions', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id),
+  taskId: uuid('task_id').notNull(),
+  revision: bigint('revision', { mode: 'number' }).notNull(),
+  baseCommitSha: text('base_commit_sha').notNull(),
+  sourceDigest: text('source_digest').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const revisionAuthors = engSchema.table('revision_authors', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id').notNull(),
+  revisionId: uuid('revision_id').notNull(),
+  principalId: uuid('principal_id')
+    .notNull()
+    .references(() => principals.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const evidence = engSchema.table('evidence', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id),
+  taskId: uuid('task_id').notNull(),
+  revision: bigint('revision', { mode: 'number' }).notNull(),
+  kind: text('kind').notNull(),
+  artifactRef: text('artifact_ref').notNull(),
+  digest: text('digest').notNull(),
+  passed: boolean('passed').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const reviews = engSchema.table('reviews', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id),
+  taskId: uuid('task_id').notNull(),
+  reviewerId: uuid('reviewer_id')
+    .notNull()
+    .references(() => principals.id),
+  revision: bigint('revision', { mode: 'number' }).notNull(),
+  sourceDigest: text('source_digest').notNull(),
+  evidenceDigest: text('evidence_digest').notNull(),
+  outcome: text('outcome').notNull(),
+  findings: jsonb('findings').$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const approvals = engSchema.table('approvals', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id),
+  taskId: uuid('task_id').notNull(),
+  approverId: uuid('approver_id').references(() => principals.id),
+  actionDigest: text('action_digest').notNull(),
+  revision: bigint('revision', { mode: 'number' }).notNull(),
+  state: text('state').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const deliveries = engSchema.table('deliveries', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id),
+  taskId: uuid('task_id').notNull(),
+  revision: bigint('revision', { mode: 'number' }).notNull(),
+  reviewId: uuid('review_id').notNull(),
+  reviewOutcome: text('review_outcome').notNull().default('approved'),
+  manifestDigest: text('manifest_digest').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const engTables = {
   principals,
   devices,
@@ -218,4 +298,10 @@ export const engTables = {
   commandJournal,
   idempotencyKeys,
   auditEvents,
+  taskRevisions,
+  revisionAuthors,
+  evidence,
+  reviews,
+  approvals,
+  deliveries,
 };

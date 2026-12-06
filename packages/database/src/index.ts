@@ -4,7 +4,7 @@
  */
 export const DATABASE_SCHEMAS = ['collab', 'eng'] as const;
 
-export { and, asc, eq, isNull, sql } from 'drizzle-orm';
+export { and, asc, desc, eq, isNull, lt, sql } from 'drizzle-orm';
 export {
   type CollabActorContext,
   type CollabDatabase,
@@ -39,18 +39,24 @@ export {
 } from './schema/collab.js';
 export {
   agents,
+  approvals,
   auditEvents,
   checkpoints,
   commandJournal,
+  deliveries,
   devices,
   engSchema,
   engTables,
+  evidence,
   idempotencyKeys,
   principals,
   projectMembers,
   projects,
+  reviews,
+  revisionAuthors,
   runnerLeases,
   runs,
+  taskRevisions,
   tasks,
   workspaceMembers,
   workspaces,
