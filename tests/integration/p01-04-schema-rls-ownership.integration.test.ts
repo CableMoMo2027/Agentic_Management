@@ -73,23 +73,21 @@ describe('P01-04: Separate-instance migrations, RLS/ownership matrix, prevent_se
   });
 
   it('verifies fresh + upgrade migrations on separate instances, 42/42 FORCE RLS, least-privilege roles, prevent_self_review trigger, deliveries FK, and pg_dump/restore', async () => {
-    // 1. Fresh + Upgrade migration path on Local instance (apply first 3 steps, then upgrade to step 4, then idempotent re-run)
+    // 1. Fresh + Upgrade migration path on Local instance (apply all-but-last steps, then upgrade to latest, then idempotent re-run)
     const fullLocalChain = getLocalMigrationChain(ROOT);
-    const partialRes = await applyMigrationChain(
-      localAdminPool,
-      'local',
-      fullLocalChain.slice(0, 3),
-    );
-    expect(partialRes.applied).toHaveLength(3);
+    const baseSteps = fullLocalChain.slice(0, -1);
+    const latestStep = fullLocalChain[fullLocalChain.length - 1];
+    const partialRes = await applyMigrationChain(localAdminPool, 'local', baseSteps);
+    expect(partialRes.applied).toHaveLength(baseSteps.length);
     expect(partialRes.skipped).toHaveLength(0);
 
     const upgradeRes = await applyLocalMigrations(localAdminPool, ROOT);
-    expect(upgradeRes.applied).toEqual(['local-004-p01-04-quality-gates-triggers']);
-    expect(upgradeRes.skipped).toHaveLength(3);
+    expect(upgradeRes.applied).toEqual([latestStep?.version]);
+    expect(upgradeRes.skipped).toHaveLength(baseSteps.length);
 
     const idempotentLocalRes = await applyLocalMigrations(localAdminPool, ROOT);
     expect(idempotentLocalRes.applied).toHaveLength(0);
-    expect(idempotentLocalRes.skipped).toHaveLength(4);
+    expect(idempotentLocalRes.skipped).toHaveLength(fullLocalChain.length);
 
     // Fresh + idempotent migration on separate Cloud instance
     const cloudFreshRes = await applyCloudMigrations(cloudAdminPool, ROOT);

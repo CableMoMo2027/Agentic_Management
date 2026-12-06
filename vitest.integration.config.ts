@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/integration/**/*.integration.test.ts'],
+    maxWorkers: 3,
     testTimeout: 90000,
     hookTimeout: 90000,
     passWithNoTests: false,

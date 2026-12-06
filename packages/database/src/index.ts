@@ -56,6 +56,7 @@ export {
   revisionAuthors,
   runnerLeases,
   runs,
+  taskDependencies,
   taskRevisions,
   tasks,
   workspaceMembers,

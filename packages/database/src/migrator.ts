@@ -47,6 +47,14 @@ export function getLocalMigrationChain(root = repoRootFromModule()): readonly Mi
         'packages/database/src/migrations/004_p01_04_quality_gates_and_triggers.sql',
       ),
     },
+    {
+      version: 'local-005-p03-01-task-dependencies-rls',
+      scope: 'local',
+      absolutePath: resolve(
+        root,
+        'packages/database/src/migrations/005_p03_01_task_dependencies_rls.sql',
+      ),
+    },
   ];
 }
 

@@ -128,6 +128,16 @@ export const tasks = engSchema.table('tasks', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const taskDependencies = engSchema.table('task_dependencies', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id),
+  taskId: uuid('task_id').notNull(),
+  dependsOn: uuid('depends_on').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const runs = engSchema.table('runs', {
   id: uuid('id').primaryKey(),
   projectId: uuid('project_id')
@@ -293,6 +303,7 @@ export const engTables = {
   runnerLeases,
   agents,
   tasks,
+  taskDependencies,
   runs,
   checkpoints,
   commandJournal,

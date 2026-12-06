@@ -226,6 +226,10 @@ export async function runInDockerSandbox(
     child.on('close', (code) => {
       clearTimeout(timer);
       options.signal?.removeEventListener('abort', onAbort);
+      if (killed) {
+        // Guard against race where AbortSignal/timeout fired while Docker daemon was still creating the container.
+        spawnSync('docker', ['rm', '-f', containerName], { encoding: 'utf8' });
+      }
       const rawOut = Buffer.concat(stdoutChunks).toString('utf8');
       const rawErr = Buffer.concat(stderrChunks).toString('utf8');
       resolveResult({

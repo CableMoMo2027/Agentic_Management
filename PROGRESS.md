@@ -1,13 +1,13 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`P02-01..04` all independently Tech Lead `APPROVED`; 8/8 real Postgres 16 + Docker + Git suites PASS; next: `P03-01`).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 IN_PROGRESS** (`P03-01` DONE with independent Tech Lead approval & `SEC-02/05`, `REC-05`, `PERF-08` verification; next: `P03-02`).
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
 | 01 | DONE | `P01-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 4/4 real Postgres 16 suites PASS) |
-| 02 | DONE | `P02-01..04` DONE (all 4 independently Tech Lead `APPROVED`; `SB-01..05/07..10`, `SEC-03/06/08/12/15`, `REC-01/02/03/07/10` PASS; 8/8 integration suites PASS) |
-| 03 | NOT_STARTED | None |
+| 02 | DONE | `P02-01..04` DONE (`ec41fda`, all 4 independently Tech Lead `APPROVED`; `SB-01..05/07..10`, `SEC-03/06/08/12/15`, `REC-01/02/03/07/10` PASS) |
+| 03 | IN_PROGRESS | `P03-01` DONE (Independent Tech Lead `APPROVED`, `SEC-02/05`, `REC-05`, `PERF-08` PASS; 9/9 integration suites PASS); `P03-02..04` NOT_STARTED |
 | 04 | NOT_STARTED | None |
 | 05 | NOT_STARTED | None |
 | 06 | NOT_STARTED | None |
@@ -243,4 +243,20 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `npm run test:governance` -> exit `0` (12/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P02-04` modules and integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 optional `child.on('error')` non-blocking; Phase 02 exit readiness confirmed). Status: `DONE` (**Phase 02 DONE**, 12/36 tasks DONE). Next task: `P03-01` (Hierarchical lifecycle & DAG scheduler).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P02-04` modules and integration evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 optional `child.on('error')` non-blocking; Phase 02 exit readiness confirmed). Status: `DONE` (**Phase 02 DONE**, 12/36 tasks DONE). Committed on `main` at `ec41fdacbb468cbb31ca6dd81edfe569a6db30fe`.
+
+## Session 2026-12-07 (14) — P03-01 Six-Role Scheduling and Collaboration (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P03-01`, branch `main`, base commit `ec41fdacbb468cbb31ca6dd81edfe569a6db30fe`.
+- Actual scope & Decision IDs: Added least-privilege migration `005_p03_01_task_dependencies_rls.sql` (select/insert grants + fail-closed RLS on `eng.task_dependencies`, registered in `migrator.ts`) and `taskDependencies` Drizzle schema; implemented `apps/runner/src/orchestration.ts` covering six logical roles (`SIX_AGENT_ROLES` decoupled from container count), strict CAS lifecycle helpers (`startTaskDiscovery` `draft -> discovery`, `acceptTaskPlan` `discovery -> planned`, `enqueuePlannedTask` strictly `planned -> queued`), DAG edge registration with DFS cycle rejection (`422 DAG_CYCLE_DETECTED`), upstream failure cascade (`cascadeUpstreamTerminalFailure` blocking dependent `planned`/`queued` tasks with `upstream_dependency_terminal`), adaptive resource admission (`computeResourceAdmission` with headroom reservation & hysteresis per `PERF-08`), `scheduleReadyTasks` (active lease epoch fencing + dependency gating + resource caps + concurrent CAS single-admission per `SEC-02`/`REC-05`), `pauseTask`/`resumeTask` enforcing `resumeTargetPolicy` & `requestTaskRepair` enforcing `repair_count < maxRepairCount` (`SEC-05`), `sendScopedAgentMessage` (same-project agent + task verification & secret sanitization), and `detectWorktreeFileConflicts`; hardened `docker-sandbox.ts` with post-close `docker rm -f` guard on `killed` and bounded `vitest.integration.config.ts` to `maxWorkers: 3`; verified in `tests/integration/p03-01-orchestration-dag.integration.test.ts`. Decisions: `005 006 011 012 054 065 068 069`.
+- Lockfile digest (`bun.lock` SHA-256): `3E6AFCF75897AFC10224A986E554486DE0376E28AA771B9937426D7FD5B20026` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm run test:integration` -> exit `0` (9/9 suites, 26/26 tests PASS: six logical roles, strict `draft -> discovery -> planned -> queued` + negative `draft -> queued` rejection, independent DAG overlap + dependent wait + cycle rejection + upstream terminal cascade, `PERF-08` 16 GiB RAM pressure & hysteresis & 2-worker cap for 6 roles, `SEC-02`/`REC-05` stale lease rejection & concurrent CAS 1-winner race, `SEC-05` `changes_requested` pause/resume non-bypass & `repair_count` cap, scoped agent collaboration + cross-project denial + worktree file conflict surfacing; plus Phase 01 & Phase 02 regression PASS)
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 70 files 0 warnings + ESLint boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `npm run test:governance` -> exit `0` (13/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P03-01` working tree (after resolving BLOCKER-1 strict `draft -> discovery -> planned -> queued` enforcement + MINOR-1 `taskId` scope verification + MINOR-2 unified resource admission semantics) and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (13/36 tasks DONE). Next task: `P03-02` (Memory, skills and adaptive discovery — `SEC-07/10`).
