@@ -1,13 +1,13 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 IN_PROGRESS** (`P03-01` DONE with independent Tech Lead approval & `SEC-02/05`, `REC-05`, `PERF-08` verification; next: `P03-02`).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 IN_PROGRESS** (`P03-01` DONE at `e1ff28a`, `P03-02` DONE with independent Tech Lead approval & `SEC-07/10` verification; next: `P03-03`).
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | DONE | `P00-01..04` DONE (all 4 independently Tech Lead `APPROVED`; Probes 1–4 PASS) |
 | 01 | DONE | `P01-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 4/4 real Postgres 16 suites PASS) |
 | 02 | DONE | `P02-01..04` DONE (`ec41fda`, all 4 independently Tech Lead `APPROVED`; `SB-01..05/07..10`, `SEC-03/06/08/12/15`, `REC-01/02/03/07/10` PASS) |
-| 03 | IN_PROGRESS | `P03-01` DONE (Independent Tech Lead `APPROVED`, `SEC-02/05`, `REC-05`, `PERF-08` PASS; 9/9 integration suites PASS); `P03-02..04` NOT_STARTED |
+| 03 | IN_PROGRESS | `P03-01` (`e1ff28a`) & `P03-02` DONE (Independent Tech Lead `APPROVED`, `SEC-02/05/07/10`, `REC-05`, `PERF-08` PASS; 10/10 integration suites PASS); `P03-03..04` NOT_STARTED |
 | 04 | NOT_STARTED | None |
 | 05 | NOT_STARTED | None |
 | 06 | NOT_STARTED | None |
@@ -259,4 +259,20 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
   - `npm run test:governance` -> exit `0` (13/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P03-01` working tree (after resolving BLOCKER-1 strict `draft -> discovery -> planned -> queued` enforcement + MINOR-1 `taskId` scope verification + MINOR-2 unified resource admission semantics) and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (13/36 tasks DONE). Next task: `P03-02` (Memory, skills and adaptive discovery — `SEC-07/10`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed the remediated `P03-01` working tree (after resolving BLOCKER-1 strict `draft -> discovery -> planned -> queued` enforcement + MINOR-1 `taskId` scope verification + MINOR-2 unified resource admission semantics) and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (13/36 tasks DONE). Committed on `main` at `e1ff28afa7042564d8fb100a6fad256ae5bd57cc`.
+
+## Session 2026-12-07 (15) — P03-02 Memory, Skills and Adaptive Discovery (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P03-02`, branch `main`, base commit `e1ff28afa7042564d8fb100a6fad256ae5bd57cc`.
+- Actual scope & Decision IDs: Added least-privilege migration `006_p03_02_memory_rls.sql` (`select, insert, update`, `delete` revoked for soft-delete/supersede provenance, fail-closed project-scoped RLS on `eng.memory`, registered in `migrator.ts`) and `memory` Drizzle schema; implemented `apps/runner/src/memory-skills-discovery.ts` covering local shared/individual memory (`writeMemoryEntry`, `listActiveMemory` with context budget cap & `instructionAuthority: 'none'`, `correctMemoryEntry` with `superseded_by` provenance chain, `softDeleteMemoryEntry`), `buildSafePromptContext` separating `verified_fact` from untrusted data + injection detection (`SEC-07`/`SEC-10`), `evaluateSkillToolRequest` denying untrusted repo skill tool escalation (`SEC-07`), `FocusedDiscoverySession` enforcing one open question at a time + `confirmed` vs `assumed` separation, and `selectModelRoute` enforcing `localOnly` non-fallback & manual override; verified in `tests/integration/p03-02-memory-skills-discovery.integration.test.ts`. Decisions: `013 014 018 007 007-B 066 068`.
+- Lockfile digest (`bun.lock` SHA-256): `3E6AFCF75897AFC10224A986E554486DE0376E28AA771B9937426D7FD5B20026` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`):
+  - `npm run test:integration` -> exit `0` (10/10 suites, 29/29 tests PASS in 28.98s: `SEC-10` cross-project RLS isolation, secret redaction, `superseded_by` correction chain, soft-delete, untrusted prompt framing + injection flags; `SEC-07` untrusted repo skill & ungranted tool denial; one-at-a-time focused discovery confirmed vs assumed; `localOnly` model routing blocking external fallback + authorized manual override; plus Phase 01, Phase 02 & `P03-01` regression PASS)
+  - `npm run build` -> exit `0` (7/7 packages)
+  - `npm run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `npm run lint` -> exit `0` (Biome 72 files 0 warnings + ESLint boundaries passed)
+  - `npm run test` -> exit `0` (6/6 unit tests)
+  - `npm run validate:contracts` -> exit `0`
+  - `npm run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `npm run test:governance` -> exit `0` (14/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P03-02` files and real Postgres 16 evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 delimiter escaping & MINOR-2 column-level update grant tracked for follow-up hardening). Status: `DONE` (14/36 tasks DONE). Next task: `P03-03` (Greenfield and existing project delivery — `REC-04`, `AC-01/02/03`).

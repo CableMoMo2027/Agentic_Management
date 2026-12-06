@@ -94,6 +94,25 @@ export {
   startLocalRunnerServer,
 } from './local-http.js';
 export {
+  buildSafePromptContext,
+  correctMemoryEntry,
+  type DiscoveryItem,
+  evaluateSkillToolRequest,
+  FocusedDiscoverySession,
+  listActiveMemory,
+  type MemoryProvenance,
+  type MemoryRecord,
+  type MemoryScope,
+  type MemoryTrustTier,
+  type ModelRouteCandidate,
+  type ModelRouteDecision,
+  type ScopedSkillManifest,
+  type SkillTrustLevel,
+  selectModelRoute,
+  softDeleteMemoryEntry,
+  writeMemoryEntry,
+} from './memory-skills-discovery.js';
+export {
   assertProviderAuthorized,
   createDeterministicFixtureProvider,
   createOpenAiCompatibleProvider,

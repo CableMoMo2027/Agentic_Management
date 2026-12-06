@@ -19,7 +19,7 @@
 
 ## P03-02 — Memory, skills and adaptive discovery
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P03-01
 - Decisions: 013 014 018 007 007-B 066 068
 - Relevant specifications: [USER_STORIES](../docs/product/USER_STORIES.md), [USER_FLOWS](../docs/product/USER_FLOWS.md), [DATABASE_DESIGN](../docs/architecture/DATABASE_DESIGN.md), [AGENT_ARCHITECTURE](../docs/agents/AGENT_ARCHITECTURE.md), [ORCHESTRATION](../docs/agents/ORCHESTRATION.md), [MODEL_ROUTING](../docs/agents/MODEL_ROUTING.md), [CODING_ADAPTERS](../docs/agents/CODING_ADAPTERS.md), [MEMORY_SYSTEM](../docs/agents/MEMORY_SYSTEM.md), [SECURITY](../docs/security/SECURITY.md), [SANDBOX_POLICY](../docs/security/SANDBOX_POLICY.md), [DATA_PRIVACY](../docs/security/DATA_PRIVACY.md), [THREAT_MODEL](../docs/specifications/THREAT_MODEL.md), [PERFORMANCE_BUDGET](../docs/specifications/PERFORMANCE_BUDGET.md)

@@ -55,6 +55,11 @@ export function getLocalMigrationChain(root = repoRootFromModule()): readonly Mi
         'packages/database/src/migrations/005_p03_01_task_dependencies_rls.sql',
       ),
     },
+    {
+      version: 'local-006-p03-02-memory-rls',
+      scope: 'local',
+      absolutePath: resolve(root, 'packages/database/src/migrations/006_p03_02_memory_rls.sql'),
+    },
   ];
 }
 

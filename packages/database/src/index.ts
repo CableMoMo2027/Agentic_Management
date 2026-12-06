@@ -49,6 +49,7 @@ export {
   engTables,
   evidence,
   idempotencyKeys,
+  memory,
   principals,
   projectMembers,
   projects,

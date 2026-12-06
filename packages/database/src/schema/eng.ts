@@ -280,6 +280,21 @@ export const approvals = engSchema.table('approvals', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const memory = engSchema.table('memory', {
+  id: uuid('id').primaryKey(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id),
+  agentId: uuid('agent_id'),
+  scope: text('scope').notNull(),
+  trustTier: text('trust_tier').notNull(),
+  supersededBy: uuid('superseded_by'),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  provenance: jsonb('provenance').$type<Record<string, unknown>>().notNull().default({}),
+  content: text('content').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const deliveries = engSchema.table('deliveries', {
   id: uuid('id').primaryKey(),
   projectId: uuid('project_id')
@@ -314,5 +329,6 @@ export const engTables = {
   evidence,
   reviews,
   approvals,
+  memory,
   deliveries,
 };
