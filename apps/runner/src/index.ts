@@ -24,9 +24,12 @@ export {
   type CodingAgentAdapter,
   createClaudeCodeAdapter,
   createCodexAdapter,
+  createGeminiCliAdapter,
   createHeadlessCliAdapter,
+  createOpenCodeAdapter,
   type HeadlessCliAdapterSpec,
   type NormalizedAdapterEvent,
+  probeAllFourCodingAdapters,
 } from './coding-adapters.js';
 export {
   beginSideEffectCommand,

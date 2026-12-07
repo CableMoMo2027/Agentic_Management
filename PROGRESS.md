@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 IN_PROGRESS (`P06-01..02` DONE — 23/36 tasks DONE)** (5-provider native matrix + Codex/Claude Code CLI adapters independently Tech Lead `APPROVED`; next: `P06-03` Gemini CLI & OpenCode adapters).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 IN_PROGRESS (`P06-01..03` DONE — 24/36 tasks DONE)** (5-provider native matrix + all 4 CLI adapters Codex/Claude Code/Gemini CLI/OpenCode independently Tech Lead `APPROVED`; next: `P06-04` to close Phase 06).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -10,7 +10,7 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 03 | DONE | `P03-01..04` DONE (`854c7f3`, all 4 independently Tech Lead `APPROVED`; `AC-01/02/03`, `SEC-02/05/07/10/12`, `REC-04/05`, `PERF-08` PASS) |
 | 04 | DONE | `P04-01..03` DONE (`2ae999c`, all 3 independently Tech Lead `APPROVED`; Next.js 16.5.0 + Monaco + xterm.js + `node-pty` + `SEC-16`/`PERF-09` PASS) |
 | 05 | DONE | `P05-01..02` DONE (`f332681`, both independently Tech Lead `APPROVED`; `phaser@4.2.1`, isolated frame store, Project-Original-MIT assets, `PERF-05` adaptive 60/30 FPS + offscreen pause, truthful runner projection & stale event resync) |
-| 06 | IN_PROGRESS | `P06-01..02` DONE (native 5-provider matrix + Codex & Claude Code policy-controlled CLI adapters, `REC-08`, `PERF-07`, `SB-06` partial; independently Tech Lead `APPROVED`) |
+| 06 | IN_PROGRESS | `P06-01..03` DONE (native 5-provider matrix + all 4 CLI adapters Codex/Claude Code/Gemini CLI/OpenCode, `REC-08`, `PERF-07`, `SB-06`, `SEC-09`; independently Tech Lead `APPROVED`) |
 | 07 | NOT_STARTED | None |
 | 08 | NOT_STARTED | None |
 | 09 | NOT_STARTED | None |
@@ -426,4 +426,20 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p06-02-codex-claude-adapters.integration.test.ts` -> exit `0` (3/3 PASS in 25.34s)
   - `bun run test:governance` -> exit `0` (23/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P06-02` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 URL parser check for `egressProxyBaseUrl` & MINOR-2 `=`-flag value check tracked for `P06-03`). Status: `DONE` (23/36 tasks DONE). Next task: `P06-03` (Gemini CLI and OpenCode adapters).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P06-02` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 URL parser check for `egressProxyBaseUrl` & MINOR-2 `=`-flag value check tracked for `P06-03`). Status: `DONE` (23/36 tasks DONE). Committed on `main` at `594d85d7d83c895f03b982399ca4b045d2ad10a4`.
+
+## Session 2026-12-07 (25) — P06-03 Gemini CLI and OpenCode Adapters (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P06-03`, branch `main`, base commit `594d85d7d83c895f03b982399ca4b045d2ad10a4`.
+- Actual scope & Decision IDs: Extended `apps/runner/src/coding-adapters.ts` with `createGeminiCliAdapter`, `createOpenCodeAdapter`, and `probeAllFourCodingAdapters` while closing both `P06-02` Tech Lead MINORs (`assertLoopbackEgressUrl` URL-parser check blocking userinfo spoofing like `http://127.0.0.1:80@evil.com` + `FORBIDDEN_BYPASS_FLAGS`/`FORBIDDEN_BYPASS_VALUES` checking `=`-delimited flag names and values like `--approval-mode=yolo`) and improving Windows `killProcessTree` for fast `<3s` cancellation; verified in `tests/integration/p06-03-gemini-opencode-adapters.integration.test.ts` and recorded all four CLI adapters with versions & terms references in `validation/dependency-matrix.csv` (row 7). Decisions: `016 017 047 048 055 062 066 067`.
+- Lockfile digest (`bun.lock` SHA-256): `654796035C56AE6556A8491A695C8684A43CA2D69912C309AC5CC28B57F93A59` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`):
+  - `bun run build` -> exit `0` (7/7 packages)
+  - `bun run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 104 files 0 warnings + ESLint boundary checks passed)
+  - `bun run test` -> exit `0` (6/6 unit tests)
+  - `bun run validate:contracts` -> exit `0`
+  - `bun run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p06-02-codex-claude-adapters.integration.test.ts tests/integration/p06-03-gemini-opencode-adapters.integration.test.ts` -> exit `0` (2/2 suites, 6/6 tests PASS in 6.51s)
+  - `bun run test:governance` -> exit `0` (24/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P06-03` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (24/36 tasks DONE). Next task: `P06-04` (Certify provider and adapter policy compatibility — final task of Phase 06).

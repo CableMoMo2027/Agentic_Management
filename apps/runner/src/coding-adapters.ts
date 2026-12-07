@@ -128,7 +128,53 @@ const FORBIDDEN_BYPASS_FLAGS = new Set([
   '--dangerously-bypass-approvals-and-sandbox',
   '--yolo',
   '--no-sandbox',
+  '-y',
 ]);
+
+const FORBIDDEN_BYPASS_VALUES = new Set([
+  'danger-full-access',
+  'bypassPermissions',
+  'bypass-permissions',
+  'yolo',
+]);
+
+function assertLoopbackEgressUrl(rawUrl: string | undefined, adapterId: CodingAdapterId): void {
+  if (!rawUrl) {
+    throw new RunnerProblemError({
+      type: 'urn:agentic:problem:controlled-egress-required',
+      title: `Adapter '${adapterId}' requires a Runner-owned loopback Controlled Egress Gateway URL`,
+      status: 403,
+      category: 'security',
+      code: 'UNSUPPORTED_BY_POLICY',
+      retriable: false,
+    });
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new RunnerProblemError({
+      type: 'urn:agentic:problem:controlled-egress-required',
+      title: `Invalid egress proxy URL for adapter '${adapterId}'`,
+      status: 403,
+      category: 'security',
+      code: 'UNSUPPORTED_BY_POLICY',
+      retriable: false,
+    });
+  }
+  const host = parsed.hostname.toLowerCase();
+  const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
+  if (parsed.protocol !== 'http:' || !isLoopback || parsed.username || parsed.password) {
+    throw new RunnerProblemError({
+      type: 'urn:agentic:problem:controlled-egress-required',
+      title: `Adapter '${adapterId}' requires a clean loopback HTTP Controlled Egress Gateway URL`,
+      status: 403,
+      category: 'security',
+      code: 'UNSUPPORTED_BY_POLICY',
+      retriable: false,
+    });
+  }
+}
 
 /**
  * Validates that an adapter and its launch request strictly satisfy `SB-06`, `SEC-09`, and
@@ -156,10 +202,16 @@ export function assertAdapterPolicyCompliant(
   }
 
   for (const arg of cliArgs) {
-    if (FORBIDDEN_BYPASS_FLAGS.has(arg)) {
+    const [flagName, flagVal] = arg.split('=', 2);
+    if (
+      FORBIDDEN_BYPASS_FLAGS.has(arg) ||
+      (flagName && FORBIDDEN_BYPASS_FLAGS.has(flagName)) ||
+      FORBIDDEN_BYPASS_VALUES.has(arg) ||
+      (flagVal && FORBIDDEN_BYPASS_VALUES.has(flagVal))
+    ) {
       throw new RunnerProblemError({
         type: 'urn:agentic:problem:tool-permission-bypass',
-        title: `Forbidden permission-bypass CLI flag '${arg}' rejected for '${caps.adapterId}'`,
+        title: `Forbidden permission-bypass CLI argument '${arg}' rejected for '${caps.adapterId}'`,
         status: 403,
         category: 'security',
         code: 'UNSUPPORTED_BY_POLICY',
@@ -180,16 +232,7 @@ export function assertAdapterPolicyCompliant(
   }
 
   if (input.policy.requireControlledEgress) {
-    if (!input.auth.egressProxyBaseUrl?.startsWith('http://127.0.0.1:')) {
-      throw new RunnerProblemError({
-        type: 'urn:agentic:problem:controlled-egress-required',
-        title: `Adapter '${caps.adapterId}' requires a Runner-owned loopback Controlled Egress Gateway URL`,
-        status: 403,
-        category: 'security',
-        code: 'UNSUPPORTED_BY_POLICY',
-        retriable: false,
-      });
-    }
+    assertLoopbackEgressUrl(input.auth.egressProxyBaseUrl, caps.adapterId);
   }
 
   if (input.auth.tier === 'tier1_byok_proxy') {
@@ -299,6 +342,11 @@ function killProcessTree(child: ChildProcess): void {
         stdio: 'ignore',
         windowsHide: true,
       });
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // already exited
+      }
     } else {
       process.kill(-child.pid, 'SIGKILL');
     }
@@ -747,4 +795,213 @@ export function createClaudeCodeAdapter(options?: AdapterFactoryOptions): Coding
       };
     },
   });
+}
+
+/**
+ * Gemini CLI headless structured adapter (`gemini --output-format stream-json`, `P06-03`).
+ */
+export function createGeminiCliAdapter(options?: AdapterFactoryOptions): CodingAgentAdapter {
+  const capabilities: AdapterCapabilities = {
+    adapterId: 'gemini_cli',
+    version: 'gemini-cli-headless-v1',
+    termsReference: 'https://ai.google.dev/gemini-api/terms',
+    sandboxSupported: true,
+    controlledEgressSupported: true,
+    cancellationSupported: true,
+    approvalPolicySupported: true,
+    structuredOutputSupported: true,
+    resumeSupported: false,
+    supportedAuthTiers: ['tier1_byok_proxy', 'tier2_opt_in_oauth'],
+    ...options?.capabilitiesOverride,
+  };
+
+  return createHeadlessCliAdapter({
+    adapterId: 'gemini_cli',
+    command: options?.command ?? 'gemini',
+    capabilities,
+    buildArgs(input) {
+      return [
+        ...(options?.extraArgs ?? []),
+        '--output-format',
+        'stream-json',
+        '--model',
+        input.modelId,
+        '-p',
+        input.prompt,
+      ];
+    },
+    parseJsonLine(line, ctx) {
+      let obj: Record<string, unknown>;
+      try {
+        obj = JSON.parse(line) as Record<string, unknown>;
+      } catch {
+        return null;
+      }
+      const evType = typeof obj.type === 'string' ? obj.type : '';
+      if (evType === 'tool_use' || evType === 'function_call') {
+        const toolName =
+          typeof obj.tool_name === 'string'
+            ? obj.tool_name
+            : typeof obj.name === 'string'
+              ? obj.name
+              : undefined;
+        return {
+          runId: ctx.runId,
+          adapterId: ctx.adapterId,
+          seq: ctx.seq,
+          type: 'tool_call',
+          ...(toolName ? { toolName } : {}),
+          message: `Gemini CLI tool_use: ${toolName ?? 'unknown'}`,
+          timestamp: new Date().toISOString(),
+        };
+      }
+      if (evType === 'result' && obj.stats && typeof obj.stats === 'object') {
+        const s = obj.stats as {
+          input_tokens?: number;
+          output_tokens?: number;
+          total_tokens?: number;
+        };
+        const inputTokens = s.input_tokens ?? 0;
+        const outputTokens = s.output_tokens ?? 0;
+        return {
+          runId: ctx.runId,
+          adapterId: ctx.adapterId,
+          seq: ctx.seq,
+          type: 'usage',
+          message: 'Gemini CLI usage recorded',
+          usage: {
+            inputTokens,
+            outputTokens,
+            totalTokens: s.total_tokens ?? inputTokens + outputTokens,
+          },
+          timestamp: new Date().toISOString(),
+        };
+      }
+      if (evType === 'error') {
+        return {
+          runId: ctx.runId,
+          adapterId: ctx.adapterId,
+          seq: ctx.seq,
+          type: 'error',
+          message: typeof obj.message === 'string' ? obj.message : 'Gemini CLI error',
+          timestamp: new Date().toISOString(),
+        };
+      }
+      return {
+        runId: ctx.runId,
+        adapterId: ctx.adapterId,
+        seq: ctx.seq,
+        type: 'output',
+        message: typeof obj.message === 'string' ? obj.message : line,
+        timestamp: new Date().toISOString(),
+      };
+    },
+  });
+}
+
+/**
+ * OpenCode noninteractive CLI/SDK adapter (`opencode run --format json`, `P06-03`).
+ */
+export function createOpenCodeAdapter(options?: AdapterFactoryOptions): CodingAgentAdapter {
+  const capabilities: AdapterCapabilities = {
+    adapterId: 'opencode',
+    version: 'opencode-cli-headless-v1',
+    termsReference: 'https://opencode.ai/docs',
+    sandboxSupported: true,
+    controlledEgressSupported: true,
+    cancellationSupported: true,
+    approvalPolicySupported: true,
+    structuredOutputSupported: true,
+    resumeSupported: true,
+    supportedAuthTiers: ['tier1_byok_proxy', 'tier2_opt_in_oauth'],
+    ...options?.capabilitiesOverride,
+  };
+
+  return createHeadlessCliAdapter({
+    adapterId: 'opencode',
+    command: options?.command ?? 'opencode',
+    capabilities,
+    buildArgs(input) {
+      return [
+        ...(options?.extraArgs ?? []),
+        'run',
+        '--format',
+        'json',
+        '--model',
+        input.modelId,
+        input.prompt,
+      ];
+    },
+    parseJsonLine(line, ctx) {
+      let obj: Record<string, unknown>;
+      try {
+        obj = JSON.parse(line) as Record<string, unknown>;
+      } catch {
+        return null;
+      }
+      const evType = typeof obj.type === 'string' ? obj.type : '';
+      if (evType === 'tool_use' || evType === 'tool_call') {
+        const toolName =
+          typeof obj.tool === 'string'
+            ? obj.tool
+            : typeof obj.name === 'string'
+              ? obj.name
+              : undefined;
+        return {
+          runId: ctx.runId,
+          adapterId: ctx.adapterId,
+          seq: ctx.seq,
+          type: 'tool_call',
+          ...(toolName ? { toolName } : {}),
+          message: `OpenCode tool: ${toolName ?? 'unknown'}`,
+          timestamp: new Date().toISOString(),
+        };
+      }
+      if (evType === 'step_finish' && obj.tokens && typeof obj.tokens === 'object') {
+        const t = obj.tokens as { input?: number; output?: number };
+        const inputTokens = t.input ?? 0;
+        const outputTokens = t.output ?? 0;
+        return {
+          runId: ctx.runId,
+          adapterId: ctx.adapterId,
+          seq: ctx.seq,
+          type: 'usage',
+          message: 'OpenCode usage recorded',
+          usage: { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens },
+          timestamp: new Date().toISOString(),
+        };
+      }
+      if (evType === 'error') {
+        return {
+          runId: ctx.runId,
+          adapterId: ctx.adapterId,
+          seq: ctx.seq,
+          type: 'error',
+          message: typeof obj.message === 'string' ? obj.message : 'OpenCode error',
+          timestamp: new Date().toISOString(),
+        };
+      }
+      return {
+        runId: ctx.runId,
+        adapterId: ctx.adapterId,
+        seq: ctx.seq,
+        type: 'output',
+        message: typeof obj.message === 'string' ? obj.message : line,
+        timestamp: new Date().toISOString(),
+      };
+    },
+  });
+}
+
+/**
+ * Probes capabilities across all four required MVP coding agent adapters (`P06-03`).
+ */
+export async function probeAllFourCodingAdapters(): Promise<readonly AdapterCapabilities[]> {
+  const adapters = [
+    createCodexAdapter(),
+    createClaudeCodeAdapter(),
+    createGeminiCliAdapter(),
+    createOpenCodeAdapter(),
+  ];
+  return Promise.all(adapters.map((a) => a.probeCapabilities()));
 }

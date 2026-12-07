@@ -1,6 +1,6 @@
 # Phase 06 — Provider & Coding Agent Integration
 
-**Status:** IN_PROGRESS (`P06-01..02` DONE; `P06-03..04` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** IN_PROGRESS (`P06-01..03` DONE; `P06-04` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P06-01 — Complete native provider matrix
 
@@ -38,9 +38,11 @@
 
 ## P06-03 — Gemini CLI and OpenCode adapters
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P06-02
 - Decisions: 016 017 047 048 055 062 066 067
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors, 0 minors)
+- Evidence: `apps/runner/src/coding-adapters.ts`, `tests/integration/p06-03-gemini-opencode-adapters.integration.test.ts`, `validation/dependency-matrix.csv` (row 7) (`SB-06` & `SEC-09`: Gemini CLI & OpenCode headless adapters, URL-parsed loopback egress anti-spoofing, equals-flag bypass rejection, fast `AbortSignal` cancel, all 4 adapters registered with versions & terms; 6/6 tests PASS in 6.51s)
 - Relevant specifications: [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [API_CONTRACTS](../docs/architecture/API_CONTRACTS.md), [AGENT_ARCHITECTURE](../docs/agents/AGENT_ARCHITECTURE.md), [ORCHESTRATION](../docs/agents/ORCHESTRATION.md), [MODEL_ROUTING](../docs/agents/MODEL_ROUTING.md), [CODING_ADAPTERS](../docs/agents/CODING_ADAPTERS.md), [SECURITY](../docs/security/SECURITY.md), [SANDBOX_POLICY](../docs/security/SANDBOX_POLICY.md), [CODING_STANDARDS](../docs/development/CODING_STANDARDS.md), [TESTING_STRATEGY](../docs/development/TESTING_STRATEGY.md), [ACCEPTANCE_CRITERIA](../docs/development/ACCEPTANCE_CRITERIA.md), [DEPLOYMENT](../docs/development/DEPLOYMENT.md), [DEPENDENCY_COMPATIBILITY](../docs/specifications/DEPENDENCY_COMPATIBILITY.md), [THREAT_MODEL](../docs/specifications/THREAT_MODEL.md), [SANDBOX_PROFILES](../docs/specifications/SANDBOX_PROFILES.md)
 
 **Implementation scope:** Validate headless structured Gemini CLI and supported OpenCode SDK/CLI; same adapter contracts, lifecycle and local sandbox.
