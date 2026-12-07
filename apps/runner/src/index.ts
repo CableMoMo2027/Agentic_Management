@@ -239,6 +239,19 @@ export {
   redactProviderSecrets,
   type UsageStatus,
 } from './provider-matrix.js';
+export {
+  type AllowedRemoteCommandKind,
+  decryptRelayE2eeFrame,
+  deriveRelayE2eeSessionKey,
+  type E2eeEncryptedFrame,
+  encryptRelayE2eeFrame,
+  generateRelayX25519KeyPair,
+  OutboundRemoteRelayController,
+  type PairedRelaySession,
+  type RelayJournalEntry,
+  type RemoteRelayCommandEnvelope,
+  type X25519KeyPair,
+} from './remote-relay.js';
 
 export function describeRunnerRuntime() {
   const env = parseServerEnv(process.env);

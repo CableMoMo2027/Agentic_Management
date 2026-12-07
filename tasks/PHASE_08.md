@@ -1,6 +1,6 @@
 # Phase 08 — Hybrid Collaboration & Deployment
 
-**Status:** IN_PROGRESS (`P08-01` DONE; `P08-02..04` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** IN_PROGRESS (`P08-01..02` DONE; `P08-04`, `P08-03` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P08-01 — Selective sync and resilient authority
 
@@ -21,9 +21,11 @@
 
 ## P08-02 — Authorized remote relay
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P01-02 P04-02 P08-01
 - Decisions: 049 050 035 046 064 066 069
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors)
+- Evidence: `apps/runner/src/remote-relay.ts`, `tests/integration/p08-02-remote-relay.integration.test.ts` (`AC-12` & `SEC-13`: outbound-only TLS relay with zero public runner port, real `node:crypto` X25519 ECDH + HKDF-SHA256 + AES-256-GCM + 6-digit SAS pairing, sensitive streams blocked unless E2EE+SAS verified, unrestricted remote shell blocked `403 UNRESTRICTED_REMOTE_SHELL_FORBIDDEN`, anti-replay, expiry, revocation & reconnect journal; 2/2 PASS in 14ms)
 - Relevant specifications: [USER_FLOWS](../docs/product/USER_FLOWS.md), [SYSTEM_ARCHITECTURE](../docs/architecture/SYSTEM_ARCHITECTURE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [DATABASE_DESIGN](../docs/architecture/DATABASE_DESIGN.md), [API_CONTRACTS](../docs/architecture/API_CONTRACTS.md), [EVENT_PROTOCOL](../docs/architecture/EVENT_PROTOCOL.md), [DESIGN](../docs/design/DESIGN.md), [DESIGN_SYSTEM](../docs/design/DESIGN_SYSTEM.md), [AI_MANAGEMENT](../docs/design/AI_MANAGEMENT.md), [SECURITY](../docs/security/SECURITY.md), [SANDBOX_POLICY](../docs/security/SANDBOX_POLICY.md), [PERMISSION_MATRIX](../docs/security/PERMISSION_MATRIX.md), [DATA_PRIVACY](../docs/security/DATA_PRIVACY.md), [TESTING_STRATEGY](../docs/development/TESTING_STRATEGY.md), [DEPLOYMENT](../docs/development/DEPLOYMENT.md), [API_SPECIFICATION](../docs/specifications/API_SPECIFICATION.md), [THREAT_MODEL](../docs/specifications/THREAT_MODEL.md), [RECOVERY_PROTOCOL](../docs/specifications/RECOVERY_PROTOCOL.md)
 
 **Implementation scope:** Implement outbound authenticated relay for scoped commands/status/approvals; TLS, pairing, expiry, reconnect journal. Sensitive remote streams only with validated E2EE design.

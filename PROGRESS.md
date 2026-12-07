@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 DONE** (`ef731c9`), **Phase 08 IN_PROGRESS (`P08-01` DONE — 30/36 tasks DONE)** (Selective sync outbox/inbox + `AC-11`/`REC-06`/`REC-11` independently Tech Lead `APPROVED`; next: `P08-02` Authorized outbound remote relay).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 DONE** (`ef731c9`), **Phase 08 IN_PROGRESS (`P08-01..02` DONE — 31/36 tasks DONE)** (Selective sync + X25519 E2EE outbound remote relay independently Tech Lead `APPROVED`; next: `P08-04` then `P08-03`).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -12,7 +12,7 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 05 | DONE | `P05-01..02` DONE (`f332681`, both independently Tech Lead `APPROVED`; `phaser@4.2.1`, isolated frame store, Project-Original-MIT assets, `PERF-05` adaptive 60/30 FPS + offscreen pause, truthful runner projection & stale event resync) |
 | 06 | DONE | `P06-01..04` DONE (`aca5b52`, all 4 independently Tech Lead `APPROVED`; 5 native providers + 4 CLI adapters certified under `SB-06`/`SEC-09`/`REC-08`/`PERF-07`) |
 | 07 | DONE | `P07-01..04` DONE (`ef731c9`, all 4 independently Tech Lead `APPROVED`; `socket.io@4.8.4` multiplayer/chat/revocation/DND + `livekit-server-sdk@2.20.1` spatial voice/screen share + Human–AI consultation, `AC-09/10`, `SEC-11/17`) |
-| 08 | IN_PROGRESS | `P08-01` DONE (selective sync allowlist, transactional outbox/inbox dedup + digest conflict + monotonic upsert + watermark `410` + revocation, single host/runner authority & `REC-11` post-restore epoch bump; 3/3 PASS) |
+| 08 | IN_PROGRESS | `P08-01..02` DONE (selective sync outbox/inbox + single authority + X25519/AES-256-GCM E2EE outbound remote relay, `AC-11/12`, `REC-06/11`, `SEC-13`) |
 | 09 | NOT_STARTED | None |
 
 ## Current blockers / unresolved prerequisites
@@ -542,4 +542,20 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p08-01-selective-sync-authority.integration.test.ts` -> exit `0` (3/3 PASS in 10ms)
   - `bun run test:governance` -> exit `0` (30/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P08-01` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 monotonic `lastSeqByScope` guard on `applyAuthorizedSnapshot` tracked for `P08-04`). Status: `DONE` (30/36 tasks DONE). Next task: `P08-02` (Authorized outbound remote relay + `AC-12` & `SEC-13`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P08-01` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 monotonic `lastSeqByScope` guard on `applyAuthorizedSnapshot` tracked for `P08-04`). Status: `DONE` (30/36 tasks DONE). Committed on `main` at `4bc55a61b2fd368608bef505b15e87853ba239bb`.
+
+## Session 2026-12-07 (32) — P08-02 Authorized Outbound Remote Relay (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P08-02`, branch `main`, base commit `4bc55a61b2fd368608bef505b15e87853ba239bb`.
+- Actual scope & Decision IDs: Implemented `apps/runner/src/remote-relay.ts` using real `node:crypto` X25519 ECDH + HKDF-SHA256 + AES-256-GCM + 6-digit SAS pairing (`OutboundRemoteRelayController` enforcing `outboundOnly: true`, `publicRunnerPortRequired: false`, TLS required for non-loopback endpoints, SAS verification before `sensitive_stream_e2ee` `403 REMOTE_E2EE_REQUIRED`, blocking unrestricted remote shell `403 UNRESTRICTED_REMOTE_SHELL_FORBIDDEN`, anti-replay, expiry, immediate revocation & reconnect journal); verified in `tests/integration/p08-02-remote-relay.integration.test.ts`. Decisions: `049 050 035 046 064 066 069`.
+- Lockfile digest (`bun.lock` SHA-256): `09992E095E0773A5AA9374A534A526E48FBA59240CC3F3ED2EEA6773776F4CFE` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`):
+  - `bun run build` -> exit `0` (7/7 packages)
+  - `bun run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 119 files 0 warnings + ESLint boundary checks passed)
+  - `bun run test` -> exit `0` (6/6 unit tests)
+  - `bun run validate:contracts` -> exit `0`
+  - `bun run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p08-02-remote-relay.integration.test.ts` -> exit `0` (2/2 PASS in 14ms)
+  - `bun run test:governance` -> exit `0` (31/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P08-02` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 `timingSafeEqual` SAS check & MINOR-2 independent `commandId`/`nonce` replay sets tracked for `P08-04`). Status: `DONE` (31/36 tasks DONE). Next task: `P08-04` (Validate selective sync & remote revocation, prerequisite for `P08-03`).
