@@ -229,8 +229,16 @@ function resolveZoneForTile(
  */
 export class VirtualOfficeAuthority {
   private readonly rooms = new Map<string, OfficeRoomState>();
+  private readonly revokeListeners = new Set<(officeId: string, userId: string) => void>();
   private durableMembershipWrites = 0;
   private transientMovementDbWrites = 0;
+
+  onMemberRevoked(listener: (officeId: string, userId: string) => void): () => void {
+    this.revokeListeners.add(listener);
+    return () => {
+      this.revokeListeners.delete(listener);
+    };
+  }
 
   createOffice(input: {
     readonly officeId?: string;
@@ -401,7 +409,63 @@ export class VirtualOfficeAuthority {
       room.positions.delete(targetUserId);
       room.sequenceNumber += 1;
       this.durableMembershipWrites += 1;
+      for (const listener of this.revokeListeners) {
+        listener(officeId, targetUserId);
+      }
     }
+  }
+
+  /**
+   * Single authoritative presence mutation (never duplicated in a separate presence store).
+   */
+  setMemberPresence(
+    officeId: string,
+    userId: string,
+    presence: OfficePresenceState,
+  ): OfficeParticipantPosition {
+    const room = this.requireRoom(officeId);
+    const member = room.members.get(userId);
+    if (!member || member.revoked) {
+      throw new ProblemException({
+        type: 'urn:agentic:problem:not-office-member',
+        title: `User '${userId}' is not an active member of office '${officeId}'`,
+        status: 403,
+        category: 'security',
+        code: 'OFFICE_MEMBER_REQUIRED',
+        retriable: false,
+      });
+    }
+    const pos = room.positions.get(userId) ?? {
+      tileX: room.template.defaultSpawn.tileX,
+      tileY: room.template.defaultSpawn.tileY,
+      zoneId: resolveZoneForTile(
+        room.template,
+        room.template.defaultSpawn.tileX,
+        room.template.defaultSpawn.tileY,
+      ),
+      presence,
+    };
+    pos.presence = presence;
+    room.positions.set(userId, pos);
+    room.sequenceNumber += 1;
+    return {
+      userId: member.userId,
+      displayName: member.displayName,
+      role: member.role,
+      avatarPresetId: member.avatarPresetId,
+      tileX: pos.tileX,
+      tileY: pos.tileY,
+      zoneId: pos.zoneId,
+      presence: pos.presence,
+    };
+  }
+
+  getMemberPresence(officeId: string, userId: string): OfficePresenceState | null {
+    const room = this.rooms.get(officeId);
+    if (!room) return null;
+    const member = room.members.get(userId);
+    if (!member || member.revoked) return null;
+    return room.positions.get(userId)?.presence ?? 'offline';
   }
 
   isAuthorizedMember(officeId: string, userId: string): boolean {
@@ -439,6 +503,10 @@ export class VirtualOfficeAuthority {
     const member = room.members.get(input.userId);
     if (!member || member.revoked) {
       return { accepted: false, code: 'NOT_AUTHORIZED_MEMBER' };
+    }
+
+    if (!Number.isFinite(input.targetTileX) || !Number.isFinite(input.targetTileY)) {
+      return { accepted: false, code: 'OUT_OF_BOUNDS' };
     }
 
     const tx = Math.trunc(input.targetTileX);
@@ -598,10 +666,21 @@ export async function startVirtualOfficeRealtimeServer(options: {
     next();
   });
 
+  // P07-01 MINOR-2: Immediately disconnect live sockets when a member is revoked
+  const unsubscribeRevoke = options.authority.onMemberRevoked((revokedOfficeId, revokedUserId) => {
+    for (const sock of io.sockets.sockets.values()) {
+      if (sock.data.officeId === revokedOfficeId && sock.data.userId === revokedUserId) {
+        sock.emit('office:revoked', { officeId: revokedOfficeId, userId: revokedUserId });
+        sock.disconnect(true);
+      }
+    }
+  });
+
   io.on('connection', (socket) => {
     const userId = String(socket.data.userId);
     const officeId = String(socket.data.officeId);
     void socket.join(officeId);
+    void socket.join(`user:${officeId}:${userId}`);
 
     const initialSnapshot = options.authority.getSnapshot(officeId);
     if (initialSnapshot.hostUserId === userId) {
@@ -679,6 +758,7 @@ export async function startVirtualOfficeRealtimeServer(options: {
     io,
     authority: options.authority,
     async close(): Promise<void> {
+      unsubscribeRevoke();
       await new Promise<void>((resolve) => io.close(() => resolve()));
       if (httpServer.listening) {
         await new Promise<void>((resolve) => httpServer.close(() => resolve()));

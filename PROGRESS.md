@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 IN_PROGRESS (`P07-01` DONE — 26/36 tasks DONE)** (`socket.io@4.8.4` multiplayer & invite slice independently Tech Lead `APPROVED`; next: `P07-02` Chat, presence, notifications & revocation).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 IN_PROGRESS (`P07-01..02` DONE — 27/36 tasks DONE)** (Socket.IO multiplayer, room/DM chat, live revocation & DND independently Tech Lead `APPROVED`; next: `P07-03` Spatial voice & screen sharing via LiveKit).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -11,7 +11,7 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 04 | DONE | `P04-01..03` DONE (`2ae999c`, all 3 independently Tech Lead `APPROVED`; Next.js 16.5.0 + Monaco + xterm.js + `node-pty` + `SEC-16`/`PERF-09` PASS) |
 | 05 | DONE | `P05-01..02` DONE (`f332681`, both independently Tech Lead `APPROVED`; `phaser@4.2.1`, isolated frame store, Project-Original-MIT assets, `PERF-05` adaptive 60/30 FPS + offscreen pause, truthful runner projection & stale event resync) |
 | 06 | DONE | `P06-01..04` DONE (`aca5b52`, all 4 independently Tech Lead `APPROVED`; 5 native providers + 4 CLI adapters certified under `SB-06`/`SEC-09`/`REC-08`/`PERF-07`) |
-| 07 | IN_PROGRESS | `P07-01` DONE (`socket.io@4.8.4` / `socket.io-client@4.8.4` invite, host authority, transient movement with 0 per-frame DB writes, reconnect snapshot; 3/3 PASS) |
+| 07 | IN_PROGRESS | `P07-01..02` DONE (`socket.io@4.8.4` invite/multiplayer + committed room/DM chat, live revocation disconnect, single presence authority & DND safety; 5/5 PASS) |
 | 08 | NOT_STARTED | None |
 | 09 | NOT_STARTED | None |
 
@@ -477,4 +477,20 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p07-01-virtual-office-multiplayer.integration.test.ts` -> exit `0` (3/3 PASS in 74ms)
   - `bun run test:governance` -> exit `0` (26/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P07-01` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 `Number.isFinite` guard & MINOR-2 active socket disconnect on revoke tracked for `P07-02`). Status: `DONE` (26/36 tasks DONE). Next task: `P07-02` (Chat, presence, notifications, revocation & DND).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P07-01` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 `Number.isFinite` guard & MINOR-2 active socket disconnect on revoke tracked for `P07-02`). Status: `DONE` (26/36 tasks DONE). Committed on `main` at `a99a0f43dfbac526f8afaadd94741be2636ca2ee`.
+
+## Session 2026-12-07 (28) — P07-02 Chat, Presence, Notifications, Revocation & DND (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P07-02`, branch `main`, base commit `a99a0f43dfbac526f8afaadd94741be2636ca2ee`.
+- Actual scope & Decision IDs: Closed both `P07-01` Tech Lead MINORs in `apps/api/src/virtual-office-gateway.ts` (`Number.isFinite` movement guard + immediate live socket disconnect via `onMemberRevoked`) and added single-authority `setMemberPresence`/`getMemberPresence`; implemented `apps/api/src/virtual-office-collaboration.ts` (`VirtualOfficeCollaborationService` + `attachOfficeCollaborationHandlers`) delivering committed-only room & DM chat, strict DM recipient scope enforcement (`403 DM_RECIPIENT_SCOPE_DENIED`), reconnect message sync (`office:chat_sync`), scoped notification inbox reading DND from the single `VirtualOfficeAuthority`, and DND safety (`autoApproved: false`, `requiresExplicitHumanApproval: true`); verified in `tests/integration/p07-02-chat-presence-notifications.integration.test.ts`. Decisions: `025 028 029 043 057 063 064 066`.
+- Lockfile digest (`bun.lock` SHA-256): `1671A2E43F23D750E823BB3146D917BFF6770C9D4A0F7C3781D5C16A9096043B` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`):
+  - `bun run build` -> exit `0` (7/7 packages)
+  - `bun run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 111 files 0 warnings + ESLint boundary checks passed)
+  - `bun run test` -> exit `0` (6/6 unit tests)
+  - `bun run validate:contracts` -> exit `0`
+  - `bun run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p07-01-virtual-office-multiplayer.integration.test.ts tests/integration/p07-02-chat-presence-notifications.integration.test.ts` -> exit `0` (2/2 suites, 5/5 tests PASS in 3.13s)
+  - `bun run test:governance` -> exit `0` (27/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P07-02` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 runtime enum check on `office:set_presence` noted for follow-up). Status: `DONE` (27/36 tasks DONE). Next task: `P07-03` (Spatial voice & screen sharing via LiveKit + `AC-09`).

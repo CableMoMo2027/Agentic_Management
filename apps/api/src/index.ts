@@ -18,6 +18,14 @@ export {
 } from './cloud-admission.js';
 export { ProblemException, ProblemExceptionFilter } from './problem.js';
 export {
+  attachOfficeCollaborationHandlers,
+  type ChatScope,
+  type CommittedChatMessage,
+  type NotificationKind,
+  type ScopedNotificationRecord,
+  VirtualOfficeCollaborationService,
+} from './virtual-office-collaboration.js';
+export {
   type MoveValidationResult,
   OFFICE_TEMPLATES,
   type OfficeInviteRecord,

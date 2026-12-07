@@ -1,6 +1,6 @@
 # Phase 07 — Human Virtual Office
 
-**Status:** IN_PROGRESS (`P07-01` DONE; `P07-02..04` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** IN_PROGRESS (`P07-01..02` DONE; `P07-03..04` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P07-01 — Invitation and multiplayer slice
 
@@ -21,9 +21,11 @@
 
 ## P07-02 — Chat, presence and notification collaboration
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P07-01
 - Decisions: 025 028 029 043 057 063 064 066
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors)
+- Evidence: `apps/api/src/virtual-office-collaboration.ts`, `apps/api/src/virtual-office-gateway.ts` (closed `P07-01` MINOR-1 `Number.isFinite` & MINOR-2 active socket disconnect on revoke), `tests/integration/p07-02-chat-presence-notifications.integration.test.ts` (committed-only room/DM chat scoping, reconnect sync, live revocation disconnect & denial, single presence authority, DND never auto-approves; 2/2 suites / 5/5 tests PASS in 3.13s)
 - Relevant specifications: [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [USER_STORIES](../docs/product/USER_STORIES.md), [SYSTEM_ARCHITECTURE](../docs/architecture/SYSTEM_ARCHITECTURE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [DATABASE_DESIGN](../docs/architecture/DATABASE_DESIGN.md), [API_CONTRACTS](../docs/architecture/API_CONTRACTS.md), [EVENT_PROTOCOL](../docs/architecture/EVENT_PROTOCOL.md), [AI_MANAGEMENT](../docs/design/AI_MANAGEMENT.md), [VIRTUAL_OFFICE](../docs/design/VIRTUAL_OFFICE.md), [SECURITY](../docs/security/SECURITY.md), [PERMISSION_MATRIX](../docs/security/PERMISSION_MATRIX.md), [DATA_PRIVACY](../docs/security/DATA_PRIVACY.md), [TESTING_STRATEGY](../docs/development/TESTING_STRATEGY.md), [ACCEPTANCE_CRITERIA](../docs/development/ACCEPTANCE_CRITERIA.md), [DATA_SYNC_PROTOCOL](../docs/specifications/DATA_SYNC_PROTOCOL.md), [EVENT_PROTOCOL](../docs/specifications/EVENT_PROTOCOL.md), [THREAT_MODEL](../docs/specifications/THREAT_MODEL.md)
 
 **Implementation scope:** Room and direct chat, scoped application Realtime events/inbox, membership revocation and DND behavior.
