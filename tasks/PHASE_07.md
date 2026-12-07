@@ -1,6 +1,6 @@
 # Phase 07 — Human Virtual Office
 
-**Status:** IN_PROGRESS (`P07-01..03` DONE; `P07-04` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** DONE (`P07-01..04` all `DONE` with verified QA evidence and Independent Tech Lead approval `c5da405c-7e03-4acf-8f13-313fd2f8f08c`). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P07-01 — Invitation and multiplayer slice
 
@@ -55,9 +55,11 @@
 
 ## P07-04 — On-demand human–AI interaction
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P07-02 P07-03 P03-03
 - Decisions: 004-A 024 057 066 069
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors, 0 minors; Phase 07 exit confirmed)
+- Evidence: `apps/api/src/human-ai-consultation.ts`, `tests/integration/p07-04-human-ai-interaction.integration.test.ts` (`AC-10` & `SEC-11`: explicit invite, zero passive listening, no agent duplication, private context leak denial, separate project task grant required, speech consent & `localOnly` external speech block, `<150ms` voice barge-in abort, inviter revocation auto-stop; all 4 Phase 07 suites / 9/9 tests PASS in 6.89s)
 - Relevant specifications: [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [USER_STORIES](../docs/product/USER_STORIES.md), [USER_FLOWS](../docs/product/USER_FLOWS.md), [VIRTUAL_OFFICE](../docs/design/VIRTUAL_OFFICE.md), [DATA_PRIVACY](../docs/security/DATA_PRIVACY.md), [ACCEPTANCE_CRITERIA](../docs/development/ACCEPTANCE_CRITERIA.md), [THREAT_MODEL](../docs/specifications/THREAT_MODEL.md), [RECOVERY_PROTOCOL](../docs/specifications/RECOVERY_PROTOCOL.md)
 
 **Implementation scope:** Explicit agent invite, scoped text/voice, visible participation, return state and separate task authorization; select speech provider only after consent/design.

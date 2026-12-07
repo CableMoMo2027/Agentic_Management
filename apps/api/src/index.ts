@@ -16,6 +16,14 @@ export {
   type SharedProjectStatusResult,
   signAccountLinkChallenge,
 } from './cloud-admission.js';
+export {
+  type AgentConsultationSession,
+  type ConsultationMode,
+  type ConsultationUtteranceResult,
+  HumanAiConsultationController,
+  type SpeechProviderConsent,
+  type SpeechProviderKind,
+} from './human-ai-consultation.js';
 export { ProblemException, ProblemExceptionFilter } from './problem.js';
 export {
   type ActiveScreenShareSession,

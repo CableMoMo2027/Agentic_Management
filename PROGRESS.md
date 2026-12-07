@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 IN_PROGRESS (`P07-01..03` DONE — 28/36 tasks DONE)** (Socket.IO multiplayer, room/DM chat, LiveKit spatial voice/screen share + `AC-09`/`SEC-17` independently Tech Lead `APPROVED`; next: `P07-04` On-demand Human–AI interaction to close Phase 07).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 DONE** (`P07-01..04` all independently Tech Lead `APPROVED`; Socket.IO multiplayer, room/DM chat, LiveKit spatial voice/screen share, Human–AI consultation + `AC-09/10`, `SEC-11/17`; **29/36 tasks DONE**; next: `P08-01` Phase 08 Hybrid Collaboration & Deployment).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -11,7 +11,7 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 04 | DONE | `P04-01..03` DONE (`2ae999c`, all 3 independently Tech Lead `APPROVED`; Next.js 16.5.0 + Monaco + xterm.js + `node-pty` + `SEC-16`/`PERF-09` PASS) |
 | 05 | DONE | `P05-01..02` DONE (`f332681`, both independently Tech Lead `APPROVED`; `phaser@4.2.1`, isolated frame store, Project-Original-MIT assets, `PERF-05` adaptive 60/30 FPS + offscreen pause, truthful runner projection & stale event resync) |
 | 06 | DONE | `P06-01..04` DONE (`aca5b52`, all 4 independently Tech Lead `APPROVED`; 5 native providers + 4 CLI adapters certified under `SB-06`/`SEC-09`/`REC-08`/`PERF-07`) |
-| 07 | IN_PROGRESS | `P07-01..03` DONE (`socket.io@4.8.4` invite/multiplayer + committed room/DM chat + `livekit-server-sdk@2.20.1` spatial voice/screen share, `AC-09` private isolation & `SEC-17` revocation) |
+| 07 | DONE | `P07-01..04` DONE (all 4 independently Tech Lead `APPROVED`; `socket.io@4.8.4` multiplayer/chat/revocation/DND + `livekit-server-sdk@2.20.1` spatial voice/screen share + Human–AI consultation, `AC-09/10`, `SEC-11/17`; 4/4 suites / 9/9 tests PASS) |
 | 08 | NOT_STARTED | None |
 | 09 | NOT_STARTED | None |
 
@@ -510,4 +510,20 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p07-03-spatial-voice-screen-share.integration.test.ts` -> exit `0` (2/2 PASS in 35ms)
   - `bun run test:governance` -> exit `0` (28/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P07-03` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (28/36 tasks DONE). Next task: `P07-04` (On-demand Human–AI interaction — final task of Phase 07).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P07-03` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (28/36 tasks DONE). Committed on `main` at `12a967dfd1c0e93af0994e4a2a12656d7a7f8e77`.
+
+## Session 2026-12-07 (30) — P07-04 On-Demand Human–AI Interaction & Phase 07 Exit (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P07-04`, branch `main`, base commit `12a967dfd1c0e93af0994e4a2a12656d7a7f8e77`.
+- Actual scope & Decision IDs: Implemented `apps/api/src/human-ai-consultation.ts` (`HumanAiConsultationController`) enforcing explicit agent invite with visible badge, zero passive listening (`403 AI_NOT_INVITED_NO_PASSIVE_LISTENING`), no agent duplication (`409 AGENT_ALREADY_IN_CONSULTATION`), private engineering context leak denial (`403 PRIVATE_CONTEXT_LEAK_DENIED`), separate project task grant requirement (`403 SEPARATE_PROJECT_GRANT_REQUIRED`), explicit speech consent & `localOnly` external speech block, `<150ms` AI Voice Barge-In (`AbortController` abort + audio track stop), and automatic revocation/return-to-workspace on inviter removal; verified in `tests/integration/p07-04-human-ai-interaction.integration.test.ts`. Decisions: `004-A 024 057 066 069`.
+- Lockfile digest (`bun.lock` SHA-256): `09992E095E0773A5AA9374A534A526E48FBA59240CC3F3ED2EEA6773776F4CFE` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`):
+  - `bun run build` -> exit `0` (7/7 packages)
+  - `bun run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 115 files 0 warnings + ESLint boundary checks passed)
+  - `bun run test` -> exit `0` (6/6 unit tests)
+  - `bun run validate:contracts` -> exit `0`
+  - `bun run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p07-01-virtual-office-multiplayer.integration.test.ts tests/integration/p07-02-chat-presence-notifications.integration.test.ts tests/integration/p07-03-spatial-voice-screen-share.integration.test.ts tests/integration/p07-04-human-ai-interaction.integration.test.ts` -> exit `0` (4/4 suites, 9/9 tests PASS in 6.89s)
+  - `bun run test:governance` -> exit `0` (29/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P07-04` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors; **Phase 07 Exit Confirmed**). Status: `DONE` (**Phase 07 DONE**, 29/36 tasks DONE). Next task: `P08-01` (Phase 08 — Selective sync & resilient authority).
