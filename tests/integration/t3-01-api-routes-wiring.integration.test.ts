@@ -351,6 +351,17 @@ describe('T3-01: API Route Wiring & Executable Server Entrypoint (Real PostgreSQ
     expect(taskDetail.json.requirement).toBe('Wire NestJS controllers');
     expect((await httpJson(baseUrl, `/v1/tasks/${taskId}`, { token: bobToken })).status).toBe(403);
 
+    // Capture snapshot cursor BEFORE any review/approval events exist (1 task, 0 replayable events)
+    const preEventSnapRes = await httpJson(baseUrl, `/v1/projects/${projectId}/snapshot`, {
+      token: aliceToken,
+    });
+    expect(preEventSnapRes.status).toBe(200);
+    expect(preEventSnapRes.json.projectId).toBe(projectId);
+    expect((preEventSnapRes.json.tasks as Array<{ id: string }>).map((t) => t.id)).toEqual([
+      taskId,
+    ]);
+    const preEventSnapshotCursor = String(preEventSnapRes.json.cursor);
+
     // Seed task revision authored by Alice + evidence with host path
     const revId = randomUUID();
     const sourceDigest = sha256('rev-1-source');
@@ -450,15 +461,7 @@ describe('T3-01: API Route Wiring & Executable Server Entrypoint (Real PostgreSQ
       reviewId,
     });
 
-    // Project snapshot + event replay
-    const snapRes = await httpJson(baseUrl, `/v1/projects/${projectId}/snapshot`, {
-      token: aliceToken,
-    });
-    expect(snapRes.status).toBe(200);
-    expect(snapRes.json.projectId).toBe(projectId);
-    expect((snapRes.json.tasks as Array<{ id: string }>).map((t) => t.id)).toEqual([taskId]);
-
-    // Missing cursor -> 400; invalid cursor -> 400; valid cursor seq 0 -> returns review.recorded
+    // Missing cursor -> 400; invalid cursor -> 400; snapshot cursor -> event replay continuity
     expect(
       (await httpJson(baseUrl, `/v1/projects/${projectId}/events`, { token: aliceToken })).status,
     ).toBe(400);
@@ -470,18 +473,28 @@ describe('T3-01: API Route Wiring & Executable Server Entrypoint (Real PostgreSQ
       ).status,
     ).toBe(400);
 
-    const zeroCursor = Buffer.from(
-      JSON.stringify({ v: 1, scopeId: projectId, seq: 0 }),
-      'utf8',
-    ).toString('base64url');
+    // Replay from the snapshot cursor captured BEFORE the review (1 task, 0 events): must NOT drop review.recorded!
     const replayRes = await httpJson(
       baseUrl,
-      `/v1/projects/${projectId}/events?cursor=${encodeURIComponent(zeroCursor)}`,
+      `/v1/projects/${projectId}/events?cursor=${encodeURIComponent(preEventSnapshotCursor)}`,
       { token: aliceToken },
     );
     expect(replayRes.status).toBe(200);
-    const replayItems = replayRes.json.items as Array<{ type: string }>;
-    expect(replayItems.some((e) => e.type === 'review.recorded')).toBe(true);
+    const replayItems = replayRes.json.items as Array<{ type: string; sequence: number }>;
+    expect(replayItems.some((e) => e.type === 'review.recorded' && e.sequence === 1)).toBe(true);
+
+    // Snapshot taken AFTER review returns a cursor positioned past review.recorded (0 subsequent events)
+    const postEventSnapRes = await httpJson(baseUrl, `/v1/projects/${projectId}/snapshot`, {
+      token: aliceToken,
+    });
+    expect(postEventSnapRes.status).toBe(200);
+    const postReplayRes = await httpJson(
+      baseUrl,
+      `/v1/projects/${projectId}/events?cursor=${encodeURIComponent(String(postEventSnapRes.json.cursor))}`,
+      { token: aliceToken },
+    );
+    expect(postReplayRes.status).toBe(200);
+    expect(postReplayRes.json.items).toEqual([]);
   });
 
   it('wires Approvals list and decision routes with digest/revision guards and idempotency', async () => {
@@ -559,6 +572,27 @@ describe('T3-01: API Route Wiring & Executable Server Entrypoint (Real PostgreSQ
     );
     expect(repeatRes.status).toBe(409);
     expect(repeatRes.json.code).toBe('APPROVAL_ALREADY_RESOLVED');
+
+    // Expired approval evaluated against PostgreSQL server now() -> 409 APPROVAL_EXPIRED
+    const expiredApprovalId = randomUUID();
+    const expiredDigest = sha256('expired-release-action');
+    await adminPool.query(
+      `INSERT INTO eng.approvals (id, project_id, task_id, action_digest, revision, state, created_at, expires_at)
+       VALUES ($1, $2, $3, $4, 1, 'pending', now() - interval '2 minutes', now() - interval '1 minute');`,
+      [expiredApprovalId, projectId, taskId, expiredDigest],
+    );
+    const expiredRes = await httpJson(
+      baseUrl,
+      `/v1/tasks/${taskId}/approvals/${expiredApprovalId}/decision`,
+      {
+        method: 'POST',
+        token: aliceToken,
+        idempotencyKey: `apr-exp-${randomUUID()}`,
+        body: { actionDigest: expiredDigest, revision: 1, decision: 'approved' },
+      },
+    );
+    expect(expiredRes.status).toBe(409);
+    expect(expiredRes.json.code).toBe('APPROVAL_EXPIRED');
   });
 
   it('wires Virtual Office, Collaboration Chat/Presence/Notifications, Spatial Media LiveKit, and Human-AI Consultation', async () => {

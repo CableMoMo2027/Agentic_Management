@@ -407,10 +407,15 @@ export class VirtualOfficeController {
       'Invalid movement payload',
     );
 
-    if (typeof body.tileX !== 'number' || typeof body.tileY !== 'number') {
+    if (
+      typeof body.tileX !== 'number' ||
+      typeof body.tileY !== 'number' ||
+      !Number.isFinite(body.tileX) ||
+      !Number.isFinite(body.tileY)
+    ) {
       throw new ProblemException({
         type: 'urn:agentic:problem:validation-error',
-        title: 'Fields tileX and tileY must be numbers',
+        title: 'Fields tileX and tileY must be finite numbers',
         status: 400,
         category: 'permanent',
         code: 'MOVE_VALIDATION_FAILED',

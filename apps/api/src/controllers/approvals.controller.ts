@@ -7,6 +7,7 @@ import {
   type EngDatabase,
   eq,
   idempotencyKeys,
+  sql,
   tasks,
   withActorTransaction,
 } from '@agentic-management/database';
@@ -210,7 +211,15 @@ export class ApprovalsController {
       }
 
       const approvalRows = await tx
-        .select()
+        .select({
+          id: approvals.id,
+          taskId: approvals.taskId,
+          actionDigest: approvals.actionDigest,
+          revision: approvals.revision,
+          state: approvals.state,
+          expiresAt: approvals.expiresAt,
+          isExpired: sql<boolean>`${approvals.expiresAt} <= now()`,
+        })
         .from(approvals)
         .where(and(eq(approvals.id, approvalId), eq(approvals.taskId, taskId)))
         .limit(1);
@@ -238,7 +247,7 @@ export class ApprovalsController {
         });
       }
 
-      if (current.expiresAt.getTime() <= Date.now()) {
+      if (current.isExpired) {
         throw new ProblemException({
           type: 'urn:agentic:problem:approval-expired',
           title: 'Approval request has expired',
@@ -277,7 +286,13 @@ export class ApprovalsController {
           state: decision,
           approverId: actor.principalId,
         })
-        .where(and(eq(approvals.id, approvalId), eq(approvals.state, 'pending')))
+        .where(
+          and(
+            eq(approvals.id, approvalId),
+            eq(approvals.state, 'pending'),
+            sql`${approvals.expiresAt} > now()`,
+          ),
+        )
         .returning();
 
       const updated = updatedRows[0];

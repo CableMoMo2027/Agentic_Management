@@ -848,6 +848,18 @@ export class TasksController {
         .where(eq(tasks.projectId, projectId))
         .orderBy(asc(tasks.createdAt), asc(tasks.id));
 
+      const projectEvents = await tx
+        .select({ action: auditEvents.action })
+        .from(auditEvents)
+        .where(eq(auditEvents.projectId, projectId));
+
+      let replayEventSeq = 0;
+      for (const ev of projectEvents) {
+        if (ev.action === 'review.recorded' || ev.action === 'approval.resolved') {
+          replayEventSeq += 1;
+        }
+      }
+
       const page = allTasks.slice(offset, offset + limit);
       const nextOffset = offset + page.length;
       const hasMore = nextOffset < allTasks.length;
@@ -855,7 +867,7 @@ export class TasksController {
       return {
         projectId: proj.id,
         revision: proj.revision,
-        cursor: encodeOpaqueCursor(proj.id, allTasks.length),
+        cursor: encodeOpaqueCursor(proj.id, replayEventSeq),
         tasks: page.map(mapTaskSummary),
         nextPageCursor: hasMore ? encodeOpaqueCursor(proj.id, nextOffset) : null,
       };
