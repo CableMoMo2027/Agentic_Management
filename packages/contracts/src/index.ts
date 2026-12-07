@@ -275,6 +275,40 @@ export const AgentToolCallSchema = z.discriminatedUnion('tool', [
     .strict(),
 ]);
 
+export const SelectiveSyncMetadataPayloadSchema = z
+  .object({
+    projectId: z.string().min(1).max(128),
+    aggregateId: z.string().min(1).max(128),
+    taskState: z.string().min(1).max(64),
+    revision: z.number().int().min(0),
+    summaryTitle: z.string().min(1).max(512),
+    updatedAt: z.string().min(1).max(64),
+  })
+  .strict();
+
+export const E2eeEncryptedFrameSchema = z
+  .object({
+    ivBase64: z.string().min(1),
+    authTagBase64: z.string().min(1),
+    ciphertextBase64: z.string().min(1),
+    aad: z.string().min(1),
+  })
+  .strict();
+
+export const RemoteRelayCommandEnvelopeSchema = z
+  .object({
+    sessionId: z.string().min(1).max(128),
+    commandId: z.string().min(1).max(128),
+    nonce: z.string().min(1).max(128),
+    kind: z.string().min(1).max(64),
+    taskId: z.string().min(1).max(128).optional(),
+    revision: z.number().int().min(0).optional(),
+    actionDigest: z.string().min(1).max(256).optional(),
+    e2eeFrame: E2eeEncryptedFrameSchema.optional(),
+    expiresAtMs: z.number().finite(),
+  })
+  .strict();
+
 export type ModelProviderKind = z.infer<typeof ModelProviderKindSchema>;
 export type ModelUsage = z.infer<typeof ModelUsageSchema>;
 export type AgentToolCall = z.infer<typeof AgentToolCallSchema>;

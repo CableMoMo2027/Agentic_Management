@@ -148,6 +148,8 @@ describe('P08-03 — Package and verify deployment modes, Dev CLI, REC-09 backup
     expect(composeYml).toContain(PINNED_POSTGRES_IMAGE);
     expect(composeYml).toContain('127.0.0.1:54322:5432');
     expect(composeYml).toContain('memory: 512M');
+    expect(composeYml).toContain(':?LOCAL_POSTGRES_PASSWORD');
+    expect(composeYml).not.toContain('agentic-local-dev-change-me');
   });
 
   it('REC-09: creates disposable backup bundle, verifies restore coherence & catches tampered backup artifacts', () => {
@@ -190,6 +192,19 @@ describe('P08-03 — Package and verify deployment modes, Dev CLI, REC-09 backup
     });
     expect(tamperedRestore.coherent).toBe(false);
     expect(tamperedRestore.mismatches).toContain('HASH_MISMATCH:pg-dump.sql');
+
+    // Malformed backup-manifest.json fails closed via Zod schema validation
+    const badSchemaBackup = makeTempDir('p08-03-bad-schema-');
+    writeFileSync(
+      join(badSchemaBackup, 'backup-manifest.json'),
+      JSON.stringify({ revision: 123, artifacts: 'not-an-array' }),
+    );
+    const badSchemaRestore = restoreAndVerifyBackupBundle({
+      backupDir: badSchemaBackup,
+      restoreTargetDir: makeTempDir('p08-03-bad-schema-res-'),
+    });
+    expect(badSchemaRestore.coherent).toBe(false);
+    expect(badSchemaRestore.mismatches).toContain('INVALID_BACKUP_MANIFEST_SCHEMA');
   });
 
   it('AC-13: generates deterministic rollback manifest and enforces approved OSS licenses', () => {

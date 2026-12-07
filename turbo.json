@@ -9,6 +9,7 @@
     "WEB_PORT",
     "DEPLOYMENT_MODE",
     "LOCAL_PG_URL",
+    "LOCAL_POSTGRES_PASSWORD",
     "LOCAL_WORKTREE_DIR"
   ],
   "tasks": {

@@ -9,21 +9,31 @@
  */
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const repoRoot = resolve(import.meta.dirname, '..');
 const lockfilePath = join(repoRoot, 'bun.lock');
+const configDist = join(repoRoot, 'packages', 'config', 'dist', 'index.js');
 
 function computeLockfileSha256() {
   if (!existsSync(lockfilePath)) return null;
   return createHash('sha256').update(readFileSync(lockfilePath)).digest('hex').toUpperCase();
 }
 
-function buildPreflightReport() {
+async function loadModeProfiles() {
+  if (!existsSync(configDist)) {
+    throw new Error('Built @agentic-management/config missing. Run `bun run build` first.');
+  }
+  const configMod = await import(pathToFileURL(configDist).href);
+  return configMod.DEPLOYMENT_MODE_PROFILES;
+}
+
+async function buildPreflightReport() {
   const nodeVersion = process.versions.node;
   const major = Number.parseInt(nodeVersion.split('.')[0] ?? '0', 10);
+  const profiles = await loadModeProfiles();
   return {
     os: `${process.platform}-${process.arch}`,
     nodeVersion,
@@ -32,15 +42,16 @@ function buildPreflightReport() {
     composeFilePresent: existsSync(
       join(repoRoot, 'infra', 'compose', 'docker-compose.full-local.yml'),
     ),
-    modes: {
-      local: { requiresCloud: false, requiresLocalInstall: true, browserClosureStopsRunner: false },
-      hybrid: { requiresCloud: true, requiresLocalInstall: true, browserClosureStopsRunner: false },
-      'cloud-office-only': {
-        requiresCloud: true,
-        requiresLocalInstall: false,
-        browserClosureStopsRunner: false,
-      },
-    },
+    modes: Object.fromEntries(
+      Object.entries(profiles).map(([k, p]) => [
+        k,
+        {
+          requiresCloud: p.requiresCloud,
+          requiresLocalInstall: p.requiresLocalInstall,
+          browserClosureStopsRunner: p.browserClosureStopsRunner,
+        },
+      ]),
+    ),
     wslConfigHint:
       process.platform === 'win32'
         ? 'Recommend bounded memory cap in %USERPROFILE%\\.wslconfig for 16 GB reference hosts.'
@@ -49,7 +60,7 @@ function buildPreflightReport() {
 }
 
 if (process.argv.includes('--preflight-json')) {
-  process.stdout.write(`${JSON.stringify(buildPreflightReport(), null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify(await buildPreflightReport(), null, 2)}\n`);
   process.exit(0);
 }
 
@@ -60,10 +71,20 @@ if (startStack || runnerOnly) {
   const runnerPort = Number(process.env.LOCAL_RUNNER_PORT ?? 4100);
   const officePort = Number(process.env.OFFICE_PORT ?? 4200);
   const webPort = Number(process.env.WEB_PORT ?? 3000);
+  const pgPassword = process.env.LOCAL_POSTGRES_PASSWORD;
   const adminPgUrl =
     process.env.LOCAL_PG_URL ??
-    'postgresql://postgres:agentic-local-dev-change-me@127.0.0.1:54322/agentic_local';
+    (pgPassword
+      ? `postgresql://postgres:${encodeURIComponent(pgPassword)}@127.0.0.1:54322/agentic_local`
+      : null);
   const worktreeDir = resolve(process.env.LOCAL_WORKTREE_DIR ?? repoRoot);
+
+  if (!adminPgUrl) {
+    console.error(
+      '[dev-launcher] Fail-closed: set LOCAL_PG_URL or LOCAL_POSTGRES_PASSWORD in your local environment (no default plaintext password).',
+    );
+    process.exit(2);
+  }
 
   const runnerDist = join(repoRoot, 'apps', 'runner', 'dist', 'index.js');
   const apiDist = join(repoRoot, 'apps', 'api', 'dist', 'index.js');
@@ -86,7 +107,11 @@ if (startStack || runnerOnly) {
   try {
     await adminPool.query('select 1');
   } catch (err) {
-    await adminPool.end().catch(() => {});
+    try {
+      await adminPool.end();
+    } catch (closeErr) {
+      console.error('[dev-launcher] Failed to close admin PG pool:', closeErr);
+    }
     console.error(
       `[dev-launcher] Fail-closed: cannot reach local PostgreSQL (${err instanceof Error ? err.message : String(err)}).`,
     );
@@ -181,15 +206,40 @@ if (startStack || runnerOnly) {
     verifySessionToken: (token) => (token === bearerToken ? { userId: ownerId } : null),
   });
 
-  const pairingFragment = new URLSearchParams({
-    token: bearerToken,
-    grant: deviceGrant,
-    officeUrl: officeServer.url,
-    officeId,
-    workspaceId,
-    projectId,
-    taskId,
-  }).toString();
+  // Write ephemeral local pairing credentials ONLY to owner-readable .agentic-dev/session.json (NEVER stdout logs)
+  let pairingFile = null;
+  if (!runnerOnly) {
+    const devSessionDir = join(repoRoot, '.agentic-dev');
+    mkdirSync(devSessionDir, { recursive: true, mode: 0o700 });
+    pairingFile = join(devSessionDir, 'session.json');
+    const pairingFragment = new URLSearchParams({
+      token: bearerToken,
+      grant: deviceGrant,
+      officeUrl: officeServer.url,
+      officeId,
+      workspaceId,
+      projectId,
+      taskId,
+    }).toString();
+    writeFileSync(
+      pairingFile,
+      JSON.stringify(
+        {
+          webPairingUrl: `http://127.0.0.1:${webPort}/#${pairingFragment}`,
+          runnerUrl: runnerServer.baseUrl,
+          officeUrl: officeServer.url,
+          officeId,
+          workspaceId,
+          projectId,
+          taskId,
+          createdAt: new Date().toISOString(),
+        },
+        null,
+        2,
+      ),
+      { mode: 0o600 },
+    );
+  }
 
   console.log(
     JSON.stringify({
@@ -202,13 +252,16 @@ if (startStack || runnerOnly) {
       taskId,
       worktreeDir,
       browserClosureStopsRunner: false,
-      webUrl: runnerOnly ? null : `http://127.0.0.1:${webPort}/#${pairingFragment}`,
+      webUrl: runnerOnly ? null : `http://127.0.0.1:${webPort}`,
+      pairingFile,
     }),
   );
 
   let webChild = null;
   if (!runnerOnly) {
-    console.log(`[dev-launcher] Starting Next.js Web UI on http://127.0.0.1:${webPort} ...`);
+    console.log(
+      `[dev-launcher] Starting Next.js Web UI on http://127.0.0.1:${webPort} (read local pairing URL from ${pairingFile}) ...`,
+    );
     webChild = spawn(
       process.execPath,
       [
@@ -230,10 +283,19 @@ if (startStack || runnerOnly) {
     if (webChild && !webChild.killed) {
       webChild.kill();
     }
-    await runnerServer.close().catch(() => {});
-    await officeServer.close().catch(() => {});
-    await runtimePool.end().catch(() => {});
-    await adminPool.end().catch(() => {});
+    const closeSteps = [
+      ['runnerServer', () => runnerServer.close()],
+      ['officeServer', () => officeServer.close()],
+      ['runtimePool', () => runtimePool.end()],
+      ['adminPool', () => adminPool.end()],
+    ];
+    for (const [label, fn] of closeSteps) {
+      try {
+        await fn();
+      } catch (err) {
+        console.error(`[dev-launcher] Error closing ${label}:`, err);
+      }
+    }
     process.exit(0);
   };
   process.on('SIGINT', () => void shutdown());

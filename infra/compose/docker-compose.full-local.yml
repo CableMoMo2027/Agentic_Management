@@ -11,7 +11,7 @@ services:
     environment:
       POSTGRES_DB: agentic_local
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${LOCAL_POSTGRES_PASSWORD:-agentic-local-dev-change-me}
+      POSTGRES_PASSWORD: ${LOCAL_POSTGRES_PASSWORD:?LOCAL_POSTGRES_PASSWORD must be set in local .env}
     command:
       - "postgres"
       - "-c"

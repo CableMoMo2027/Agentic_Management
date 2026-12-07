@@ -10,6 +10,7 @@ import {
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
+import { RemoteRelayCommandEnvelopeSchema } from '@agentic-management/contracts';
 import { RunnerProblemError } from './errors.js';
 
 export type AllowedRemoteCommandKind =
@@ -29,6 +30,14 @@ const ALLOWED_COMMAND_KINDS = new Set<string>([
   'cancel_task',
   'resume_task',
   'sensitive_stream_e2ee',
+]);
+
+const MUTATING_COMMAND_KINDS = new Set<string>([
+  'approve_delivery',
+  'reject_delivery',
+  'pause_task',
+  'cancel_task',
+  'resume_task',
 ]);
 
 export interface X25519KeyPair {
@@ -271,7 +280,20 @@ export class OutboundRemoteRelayController {
   /**
    * Executes a scoped remote command received via the outbound relay (`AC-12` & `SEC-13`).
    */
-  handleIncomingCommand(cmd: RemoteRelayCommandEnvelope, nowMs = Date.now()): RelayJournalEntry {
+  handleIncomingCommand(rawCmd: RemoteRelayCommandEnvelope, nowMs = Date.now()): RelayJournalEntry {
+    const parsedCmd = RemoteRelayCommandEnvelopeSchema.safeParse(rawCmd);
+    if (!parsedCmd.success) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:invalid-relay-command',
+        title: 'Remote relay command envelope failed schema validation',
+        status: 400,
+        category: 'permanent',
+        code: 'INVALID_RELAY_COMMAND',
+        retriable: false,
+      });
+    }
+    const cmd = parsedCmd.data;
+
     const session = this.sessions.get(cmd.sessionId);
     if (!session || session.revoked) {
       throw new RunnerProblemError({
@@ -323,6 +345,18 @@ export class OutboundRemoteRelayController {
 
     const validKind = cmd.kind as AllowedRemoteCommandKind;
     let decryptedPreview: string | undefined;
+
+    // Require 6-digit SAS verification before ANY mutating remote command (prevents relay MITM)
+    if (MUTATING_COMMAND_KINDS.has(validKind) && !session.sasVerified) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:relay-sas-required',
+        title: `Mutating remote command '${validKind}' requires SAS-verified device pairing`,
+        status: 403,
+        category: 'security',
+        code: 'RELAY_SAS_REQUIRED',
+        retriable: false,
+      });
+    }
 
     if (validKind === 'sensitive_stream_e2ee') {
       if (!session.sasVerified || !cmd.e2eeFrame) {

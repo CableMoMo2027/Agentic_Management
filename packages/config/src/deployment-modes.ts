@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { z } from 'zod';
 
 export type DeploymentModeKind = 'local' | 'hybrid' | 'cloud-office-only';
 
@@ -97,18 +98,26 @@ export function validateDeploymentModeConfig(input: {
   return errors.length === 0 ? { valid: true, profile } : { valid: false, errors };
 }
 
-export interface BackupArtifactEntry {
-  readonly relativePath: string;
-  readonly sha256: string;
-  readonly sizeBytes: number;
-}
+export const BackupArtifactEntrySchema = z
+  .object({
+    relativePath: z.string().min(1),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/i),
+    sizeBytes: z.number().int().min(0),
+  })
+  .strict();
 
-export interface BackupManifest {
-  readonly revision: string;
-  readonly authorityEpoch: number;
-  readonly createdAt: string;
-  readonly artifacts: readonly BackupArtifactEntry[];
-}
+export const BackupManifestSchema = z
+  .object({
+    revision: z.string().min(1),
+    authorityEpoch: z.number().int().min(0),
+    createdAt: z.string().min(1),
+    artifacts: z.array(BackupArtifactEntrySchema),
+  })
+  .strict();
+
+export type BackupArtifactEntry = z.infer<typeof BackupArtifactEntrySchema>;
+
+export type BackupManifest = z.infer<typeof BackupManifestSchema>;
 
 export interface BackupRestoreVerificationResult {
   readonly coherent: boolean;
@@ -188,7 +197,31 @@ export function restoreAndVerifyBackupBundle(input: {
 }): BackupRestoreVerificationResult {
   const startMs = performance.now();
   const manifestPath = join(input.backupDir, 'backup-manifest.json');
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as BackupManifest;
+  let rawJson: unknown;
+  try {
+    rawJson = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  } catch {
+    return {
+      coherent: false,
+      revision: '',
+      authorityEpoch: 0,
+      verifiedFiles: 0,
+      restoreDurationMs: Math.round((performance.now() - startMs) * 100) / 100,
+      mismatches: ['INVALID_BACKUP_MANIFEST_JSON'],
+    };
+  }
+  const parsed = BackupManifestSchema.safeParse(rawJson);
+  if (!parsed.success) {
+    return {
+      coherent: false,
+      revision: '',
+      authorityEpoch: 0,
+      verifiedFiles: 0,
+      restoreDurationMs: Math.round((performance.now() - startMs) * 100) / 100,
+      mismatches: ['INVALID_BACKUP_MANIFEST_SCHEMA'],
+    };
+  }
+  const manifest = parsed.data;
   const mismatches: string[] = [];
   let verifiedFiles = 0;
 

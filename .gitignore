@@ -23,4 +23,5 @@ Thumbs.db
 
 # Local runtime/sandbox artifacts (must stay outside repo)
 .local-data/
+.agentic-dev/
 tmp/

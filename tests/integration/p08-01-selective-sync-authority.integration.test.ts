@@ -192,16 +192,29 @@ describe('P08-01 (AC-11 & REC-06): Selective sync outbox/inbox, dedup, gap snaps
       }),
     ).toThrowError(ProblemException);
 
-    // Runner transfer is independent of host transfer and keeps append-only lease history
+    // Runner transfer is independent of host transfer (own epoch & own runnerOwnerId)
     const epochAfterRunner = auth.transferRunnerAuthority({
       actorUserId: 'user-owner-1',
       newRunnerAuthorityId: 'runner-device-b',
+      newRunnerOwnerId: 'user-runner-ops',
       explicitAuthorization: true,
     });
     expect(epochAfterRunner).toBe(4);
     expect(auth.getState().hostOwnerId).toBe('user-owner-1');
+    expect(auth.getState().hostAuthorityEpoch).toBe(3);
+    expect(auth.getState().runnerOwnerId).toBe('user-runner-ops');
+    expect(auth.getState().runnerAuthorityEpoch).toBe(4);
     expect(auth.getState().runnerAuthorityId).toBe('runner-device-b');
     expect(auth.getState().leaseHistoryCount).toBe(3);
+
+    // Host owner can no longer transfer runner authority once runnerOwnerId is independent
+    expect(() =>
+      auth.transferRunnerAuthority({
+        actorUserId: 'user-owner-1',
+        newRunnerAuthorityId: 'runner-device-c',
+        explicitAuthorization: true,
+      }),
+    ).toThrowError(ProblemException);
 
     // REC-11: Post-restore epoch bump requires Owner confirmation and bumps above max(local, cloud)
     expect(() =>

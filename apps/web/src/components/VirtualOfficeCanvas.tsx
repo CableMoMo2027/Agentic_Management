@@ -227,14 +227,6 @@ export function VirtualOfficeCanvas({
       {mountError ? (
         <div role="alert" className="ew-alert ew-alert-error">
           {mountError}
-          <span className="ew-badge" data-testid="office-multiplayer-status">
-            Office Sync:{' '}
-            {multiplayerStatus === 'connected'
-              ? 'Live (Socket.IO)'
-              : multiplayerStatus === 'offline'
-                ? 'Offline'
-                : 'Local Preview'}
-          </span>
         </div>
       ) : null}
 
@@ -285,14 +277,6 @@ export function VirtualOfficeCanvas({
               Open Linked Panel
             </button>
           ) : null}
-          <span className="ew-badge" data-testid="office-multiplayer-status">
-            Office Sync:{' '}
-            {multiplayerStatus === 'connected'
-              ? 'Live (Socket.IO)'
-              : multiplayerStatus === 'offline'
-                ? 'Offline'
-                : 'Local Preview'}
-          </span>
         </div>
       ) : null}
 

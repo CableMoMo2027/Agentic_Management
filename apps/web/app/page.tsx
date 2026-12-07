@@ -20,7 +20,7 @@ export default function HomePage() {
               title: 'Authorized Local Workspace Preview',
               state: 'implementing',
               revision: 1,
-              interactiveGrant: 'write',
+              interactiveGrant: 'read_only',
             },
           ],
         },

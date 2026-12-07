@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { SelectiveSyncMetadataPayloadSchema } from '@agentic-management/contracts';
 import { ProblemException } from './problem.js';
 
 export const ALLOWLISTED_SYNC_FIELDS = new Set<string>([
@@ -46,6 +47,17 @@ export interface SyncOutboxEvent {
   publishedAt: string | null;
   retryCount: number;
   nextAttemptAtMs: number;
+  deadLettered: boolean;
+}
+
+export interface AuthorityCursor {
+  readonly epoch: number;
+  readonly seq: number;
+}
+
+function compareAuthorityCursor(a: AuthorityCursor, b: AuthorityCursor): number {
+  if (a.epoch !== b.epoch) return a.epoch - b.epoch;
+  return a.seq - b.seq;
 }
 
 export interface StoredStatusProjection {
@@ -112,9 +124,18 @@ function scanForForbiddenKeys(raw: unknown): string | null {
  * Validates and extracts strictly allowlisted status projection fields.
  * Rejects any private engineering field (`403 PRIVATE_DATA_UPLOAD_FORBIDDEN`).
  */
-export function validateAllowlistedSyncPayload(
-  raw: Record<string, unknown>,
-): AllowedStatusProjectionPayload {
+export function validateAllowlistedSyncPayload(raw: unknown): AllowedStatusProjectionPayload {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ProblemException({
+      type: 'urn:agentic:problem:invalid-sync-payload',
+      title: 'Selective sync payload must be a JSON object',
+      status: 400,
+      category: 'permanent',
+      code: 'INVALID_SYNC_PAYLOAD',
+      retriable: false,
+    });
+  }
+
   const forbidden = scanForForbiddenKeys(raw);
   if (forbidden) {
     throw new ProblemException({
@@ -127,7 +148,7 @@ export function validateAllowlistedSyncPayload(
     });
   }
 
-  for (const key of Object.keys(raw)) {
+  for (const key of Object.keys(raw as Record<string, unknown>)) {
     if (!ALLOWLISTED_SYNC_FIELDS.has(key)) {
       throw new ProblemException({
         type: 'urn:agentic:problem:disallowed-sync-field',
@@ -140,17 +161,11 @@ export function validateAllowlistedSyncPayload(
     }
   }
 
-  if (
-    typeof raw.projectId !== 'string' ||
-    typeof raw.aggregateId !== 'string' ||
-    typeof raw.taskState !== 'string' ||
-    typeof raw.revision !== 'number' ||
-    typeof raw.summaryTitle !== 'string' ||
-    typeof raw.updatedAt !== 'string'
-  ) {
+  const parsed = SelectiveSyncMetadataPayloadSchema.safeParse(raw);
+  if (!parsed.success) {
     throw new ProblemException({
       type: 'urn:agentic:problem:invalid-sync-payload',
-      title: 'Selective sync payload is missing required allowlisted metadata fields',
+      title: 'Selective sync payload is missing or has invalid allowlisted metadata fields',
       status: 400,
       category: 'permanent',
       code: 'INVALID_SYNC_PAYLOAD',
@@ -158,14 +173,7 @@ export function validateAllowlistedSyncPayload(
     });
   }
 
-  return {
-    projectId: raw.projectId,
-    aggregateId: raw.aggregateId,
-    taskState: raw.taskState,
-    revision: raw.revision,
-    summaryTitle: raw.summaryTitle,
-    updatedAt: raw.updatedAt,
-  };
+  return parsed.data;
 }
 
 /**
@@ -205,6 +213,7 @@ export class SelectiveSyncOutbox {
       publishedAt: null,
       retryCount: 0,
       nextAttemptAtMs: 0,
+      deadLettered: false,
     };
     this.rows.push(row);
     return row;
@@ -212,7 +221,13 @@ export class SelectiveSyncOutbox {
 
   drainUnpublished(scopeId: string, nowMs = Date.now(), maxBatch = 50): readonly SyncOutboxEvent[] {
     return this.rows
-      .filter((r) => r.scopeId === scopeId && r.publishedAt === null && r.nextAttemptAtMs <= nowMs)
+      .filter(
+        (r) =>
+          r.scopeId === scopeId &&
+          r.publishedAt === null &&
+          !r.deadLettered &&
+          r.nextAttemptAtMs <= nowMs,
+      )
       .sort((a, b) => a.streamPosition - b.streamPosition)
       .slice(0, maxBatch);
   }
@@ -224,10 +239,20 @@ export class SelectiveSyncOutbox {
     return true;
   }
 
-  recordPublishFailure(eventId: string, nowMs = Date.now(), baseBackoffMs = 500): number {
+  recordPublishFailure(
+    eventId: string,
+    nowMs = Date.now(),
+    baseBackoffMs = 500,
+    maxRetries = 5,
+  ): number {
     const row = this.rows.find((r) => r.eventId === eventId);
     if (!row) return 0;
     row.retryCount += 1;
+    if (row.retryCount >= maxRetries) {
+      row.deadLettered = true;
+      row.nextAttemptAtMs = Number.POSITIVE_INFINITY;
+      return row.retryCount;
+    }
     row.nextAttemptAtMs = nowMs + Math.min(30_000, baseBackoffMs * 2 ** (row.retryCount - 1));
     return row.retryCount;
   }
@@ -274,14 +299,11 @@ export class SelectiveSyncInbox {
     }
 
     // Re-validate allowlisted payload on recipient side (defense in depth)
-    validateAllowlistedSyncPayload(event.payload as unknown as Record<string, unknown>);
+    validateAllowlistedSyncPayload(event.payload);
 
+    const incomingCursor: AuthorityCursor = { epoch: event.authorityEpoch, seq: event.sequence };
     const watermark = this.minWatermarkByScope.get(event.scopeId);
-    if (
-      watermark &&
-      (event.authorityEpoch < watermark.epoch ||
-        (event.authorityEpoch === watermark.epoch && event.sequence < watermark.seq))
-    ) {
+    if (watermark && compareAuthorityCursor(incomingCursor, watermark) < 0) {
       throw new ProblemException({
         type: 'urn:agentic:problem:sync-watermark-pruned',
         title: `Event sequence ${event.sequence} is older than pruned retention watermark ${watermark.seq}; request snapshot`,
@@ -319,13 +341,14 @@ export class SelectiveSyncInbox {
     // 3. Monotonic upsert guard per (project_id, aggregate_id)
     const projKey = `${event.payload.projectId}:${event.payload.aggregateId}`;
     const existing = this.projections.get(projKey);
-    if (existing) {
-      const isNewer =
-        event.authorityEpoch > existing.authorityEpoch ||
-        (event.authorityEpoch === existing.authorityEpoch && event.sequence > existing.sequence);
-      if (!isNewer) {
-        return { status: 'stale_epoch_or_sequence_rejected' };
-      }
+    if (
+      existing &&
+      compareAuthorityCursor(incomingCursor, {
+        epoch: existing.authorityEpoch,
+        seq: existing.sequence,
+      }) <= 0
+    ) {
+      return { status: 'stale_epoch_or_sequence_rejected' };
     }
 
     const updated: StoredStatusProjection = {
@@ -336,15 +359,8 @@ export class SelectiveSyncInbox {
     this.dedupDigests.set(dedupKey, event.eventDigest);
     this.projections.set(projKey, updated);
 
-    if (
-      !scopeCursor ||
-      event.authorityEpoch > scopeCursor.epoch ||
-      (event.authorityEpoch === scopeCursor.epoch && event.sequence > scopeCursor.seq)
-    ) {
-      this.lastSeqByScope.set(event.scopeId, {
-        epoch: event.authorityEpoch,
-        seq: event.sequence,
-      });
+    if (!scopeCursor || compareAuthorityCursor(incomingCursor, scopeCursor) > 0) {
+      this.lastSeqByScope.set(event.scopeId, incomingCursor);
     }
 
     return { status: 'applied', projection: updated };
@@ -367,14 +383,17 @@ export class SelectiveSyncInbox {
       });
     }
 
+    const snapshotCursor: AuthorityCursor = { epoch: input.authorityEpoch, seq: input.sequence };
     for (const raw of input.projections) {
-      const safe = validateAllowlistedSyncPayload(raw as unknown as Record<string, unknown>);
+      const safe = validateAllowlistedSyncPayload(raw);
       const key = `${safe.projectId}:${safe.aggregateId}`;
       const existing = this.projections.get(key);
       if (
         !existing ||
-        input.authorityEpoch > existing.authorityEpoch ||
-        (input.authorityEpoch === existing.authorityEpoch && input.sequence >= existing.sequence)
+        compareAuthorityCursor(snapshotCursor, {
+          epoch: existing.authorityEpoch,
+          seq: existing.sequence,
+        }) >= 0
       ) {
         this.projections.set(key, {
           ...safe,
@@ -385,15 +404,8 @@ export class SelectiveSyncInbox {
     }
 
     const currentCursor = this.lastSeqByScope.get(input.scopeId);
-    if (
-      !currentCursor ||
-      input.authorityEpoch > currentCursor.epoch ||
-      (input.authorityEpoch === currentCursor.epoch && input.sequence > currentCursor.seq)
-    ) {
-      this.lastSeqByScope.set(input.scopeId, {
-        epoch: input.authorityEpoch,
-        seq: input.sequence,
-      });
+    if (!currentCursor || compareAuthorityCursor(snapshotCursor, currentCursor) > 0) {
+      this.lastSeqByScope.set(input.scopeId, snapshotCursor);
     }
   }
 
@@ -424,29 +436,35 @@ export class ResilientAuthorityController {
   readonly hostAndRunnerTransferIndependent = true as const;
 
   private hostOwnerId: string;
+  private runnerOwnerId: string;
   private runnerAuthorityId: string;
-  private authorityEpoch: number;
+  private hostAuthorityEpoch: number;
+  private runnerAuthorityEpoch: number;
   private readonly leaseHistory: AuthorityLeaseHistoryRow[] = [];
 
   constructor(input: {
     readonly hostOwnerId: string;
     readonly runnerAuthorityId: string;
+    readonly runnerOwnerId?: string;
     readonly initialEpoch?: number;
   }) {
     this.hostOwnerId = input.hostOwnerId;
+    this.runnerOwnerId = input.runnerOwnerId ?? input.hostOwnerId;
     this.runnerAuthorityId = input.runnerAuthorityId;
-    this.authorityEpoch = input.initialEpoch ?? 1;
+    const initial = input.initialEpoch ?? 1;
+    this.hostAuthorityEpoch = initial;
+    this.runnerAuthorityEpoch = initial;
     const now = new Date().toISOString();
     this.leaseHistory.push(
       {
-        epoch: this.authorityEpoch,
+        epoch: this.hostAuthorityEpoch,
         kind: 'host',
         ownerId: this.hostOwnerId,
         transferredAt: now,
         reason: 'initial',
       },
       {
-        epoch: this.authorityEpoch,
+        epoch: this.runnerAuthorityEpoch,
         kind: 'runner',
         ownerId: this.runnerAuthorityId,
         transferredAt: now,
@@ -455,59 +473,72 @@ export class ResilientAuthorityController {
     );
   }
 
+  private assertAuthorizedTransfer(
+    explicitAuthorization: boolean,
+    actorUserId: string,
+    expectedOwnerId: string,
+    title: string,
+  ): void {
+    if (!explicitAuthorization || actorUserId !== expectedOwnerId) {
+      throw new ProblemException({
+        type: 'urn:agentic:problem:authority-transfer-denied',
+        title,
+        status: 403,
+        category: 'security',
+        code: 'AUTHORITY_TRANSFER_DENIED',
+        retriable: false,
+      });
+    }
+  }
+
   transferHostAuthority(input: {
     readonly actorUserId: string;
     readonly newHostOwnerId: string;
     readonly explicitAuthorization: boolean;
   }): number {
-    if (!input.explicitAuthorization || input.actorUserId !== this.hostOwnerId) {
-      throw new ProblemException({
-        type: 'urn:agentic:problem:authority-transfer-denied',
-        title:
-          'Explicit authorization from current host is required; no automatic failover allowed',
-        status: 403,
-        category: 'security',
-        code: 'AUTHORITY_TRANSFER_DENIED',
-        retriable: false,
-      });
-    }
-    this.authorityEpoch += 1;
+    this.assertAuthorizedTransfer(
+      input.explicitAuthorization,
+      input.actorUserId,
+      this.hostOwnerId,
+      'Explicit authorization from current host is required; no automatic failover allowed',
+    );
+    this.hostAuthorityEpoch += 1;
     this.hostOwnerId = input.newHostOwnerId;
     this.leaseHistory.push({
-      epoch: this.authorityEpoch,
+      epoch: this.hostAuthorityEpoch,
       kind: 'host',
       ownerId: this.hostOwnerId,
       transferredAt: new Date().toISOString(),
       reason: 'explicit_host_transfer',
     });
-    return this.authorityEpoch;
+    return this.hostAuthorityEpoch;
   }
 
   transferRunnerAuthority(input: {
     readonly actorUserId: string;
     readonly newRunnerAuthorityId: string;
+    readonly newRunnerOwnerId?: string;
     readonly explicitAuthorization: boolean;
   }): number {
-    if (!input.explicitAuthorization || input.actorUserId !== this.hostOwnerId) {
-      throw new ProblemException({
-        type: 'urn:agentic:problem:authority-transfer-denied',
-        title: 'Explicit authorization is required to transfer runner authority',
-        status: 403,
-        category: 'security',
-        code: 'AUTHORITY_TRANSFER_DENIED',
-        retriable: false,
-      });
-    }
-    this.authorityEpoch += 1;
+    this.assertAuthorizedTransfer(
+      input.explicitAuthorization,
+      input.actorUserId,
+      this.runnerOwnerId,
+      'Explicit authorization from current runner owner is required to transfer runner authority',
+    );
+    this.runnerAuthorityEpoch += 1;
     this.runnerAuthorityId = input.newRunnerAuthorityId;
+    if (input.newRunnerOwnerId) {
+      this.runnerOwnerId = input.newRunnerOwnerId;
+    }
     this.leaseHistory.push({
-      epoch: this.authorityEpoch,
+      epoch: this.runnerAuthorityEpoch,
       kind: 'runner',
       ownerId: this.runnerAuthorityId,
       transferredAt: new Date().toISOString(),
       reason: 'explicit_runner_transfer',
     });
-    return this.authorityEpoch;
+    return this.runnerAuthorityEpoch;
   }
 
   /**
@@ -533,8 +564,9 @@ export class ResilientAuthorityController {
         retriable: false,
       });
     }
-    const nextEpoch = Math.max(this.authorityEpoch, input.localEpoch, input.cloudKnownEpoch) + 1;
-    this.authorityEpoch = nextEpoch;
+    const nextEpoch =
+      Math.max(this.runnerAuthorityEpoch, input.localEpoch, input.cloudKnownEpoch) + 1;
+    this.runnerAuthorityEpoch = nextEpoch;
     this.leaseHistory.push({
       epoch: nextEpoch,
       kind: 'runner',
@@ -550,14 +582,20 @@ export class ResilientAuthorityController {
 
   getState(): {
     readonly hostOwnerId: string;
+    readonly runnerOwnerId: string;
     readonly runnerAuthorityId: string;
+    readonly hostAuthorityEpoch: number;
+    readonly runnerAuthorityEpoch: number;
     readonly authorityEpoch: number;
     readonly leaseHistoryCount: number;
   } {
     return {
       hostOwnerId: this.hostOwnerId,
+      runnerOwnerId: this.runnerOwnerId,
       runnerAuthorityId: this.runnerAuthorityId,
-      authorityEpoch: this.authorityEpoch,
+      hostAuthorityEpoch: this.hostAuthorityEpoch,
+      runnerAuthorityEpoch: this.runnerAuthorityEpoch,
+      authorityEpoch: this.runnerAuthorityEpoch,
       leaseHistoryCount: this.leaseHistory.length,
     };
   }

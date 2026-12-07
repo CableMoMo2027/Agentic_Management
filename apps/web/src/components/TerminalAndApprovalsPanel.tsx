@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createLocalEditorClient,
   LocalEditorProblemError,
@@ -50,6 +50,18 @@ export function TerminalAndApprovalsPanel({
     [runnerBaseUrl, accessToken, deviceGrant],
   );
 
+  const appendPtyOutputDelta = useCallback(
+    (fullOutput: string, targetTerm?: { write: (data: string) => void } | null) => {
+      setOutput(fullOutput);
+      const delta = fullOutput.slice(lastWrittenLenRef.current);
+      if (delta) {
+        (targetTerm ?? termInstanceRef.current)?.write(delta);
+        lastWrittenLenRef.current = fullOutput.length;
+      }
+    },
+    [],
+  );
+
   useEffect(() => {
     let active = true;
     let term: {
@@ -78,14 +90,7 @@ export function TerminalAndApprovalsPanel({
             void client
               .writePtyInput(activeSession.sessionId, data)
               .then(() => client.readPtyOutput(activeSession.sessionId))
-              .then((snap) => {
-                setOutput(snap.output);
-                const delta = snap.output.slice(lastWrittenLenRef.current);
-                if (delta) {
-                  instance.write(delta);
-                  lastWrittenLenRef.current = snap.output.length;
-                }
-              })
+              .then((snap) => appendPtyOutputDelta(snap.output, instance))
               .catch((err: unknown) => {
                 setStatusError(
                   err instanceof LocalEditorProblemError
@@ -105,7 +110,7 @@ export function TerminalAndApprovalsPanel({
       lastWrittenLenRef.current = 0;
       term?.dispose();
     };
-  }, [interactiveGrant, client]);
+  }, [interactiveGrant, client, appendPtyOutputDelta]);
 
   const handleOpenPty = async () => {
     setStatusError(null);
@@ -133,12 +138,7 @@ export function TerminalAndApprovalsPanel({
       await client.writePtyInput(session.sessionId, `${cmdInput}\r`);
       setCmdInput('');
       const snap = await client.readPtyOutput(session.sessionId);
-      setOutput(snap.output);
-      const delta = snap.output.slice(lastWrittenLenRef.current);
-      if (delta) {
-        termInstanceRef.current?.write(delta);
-        lastWrittenLenRef.current = snap.output.length;
-      }
+      appendPtyOutputDelta(snap.output);
     } catch (err) {
       setStatusError(
         err instanceof LocalEditorProblemError

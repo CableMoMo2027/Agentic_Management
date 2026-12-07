@@ -43,6 +43,20 @@ describe('P08-02 (AC-12 & SEC-13): Outbound remote relay, X25519 E2EE, anti-repl
       /SAS pairing code mismatch/i,
     );
 
+    // Mutating remote command BEFORE SAS verification is blocked (prevents relay MITM)
+    expect(() =>
+      relay.handleIncomingCommand({
+        sessionId: session.sessionId,
+        commandId: 'cmd-approve-unverified',
+        nonce: 'n-unverified-mut',
+        kind: 'approve_delivery',
+        taskId: 'task-100',
+        revision: 2,
+        actionDigest: 'sha256-abc',
+        expiresAtMs: Date.now() + 60_000,
+      }),
+    ).toThrowError(/requires SAS-verified/i);
+
     // Sensitive stream BEFORE SAS verification is blocked (SEC-13)
     const frameBeforeVerify = encryptRelayE2eeFrame(
       clientDerived.aesKey,
