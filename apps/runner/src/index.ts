@@ -215,6 +215,14 @@ export {
   type IndependentReviewCallbackResult,
 } from './project-delivery.js';
 export {
+  type AdapterCertificationInput,
+  type AdapterCertificationRecord,
+  certifyProviderAndAdapterPolicyMatrix,
+  type PolicyCertificationReport,
+  REQUIRED_CODING_ADAPTERS,
+  REQUIRED_NATIVE_PROVIDERS,
+} from './provider-adapter-certification.js';
+export {
   type CostPolicyGuard,
   createNativeProviderClient,
   type DiscoveredProviderModel,

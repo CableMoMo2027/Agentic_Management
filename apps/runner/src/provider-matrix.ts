@@ -116,7 +116,8 @@ function assertLocalEndpointSafe(baseUrl: string, allowNonLoopback?: boolean): v
   }
   if (allowNonLoopback) return;
   const host = parsed.hostname.toLowerCase();
-  const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+  const isLoopback =
+    host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]';
   if (!isLoopback) {
     throw new RunnerProblemError({
       type: 'urn:agentic:problem:non-loopback-local-provider',
@@ -774,14 +775,19 @@ export class NativeProviderRouter {
     }> = [{ provider: decision.selectedProvider, modelId: decision.selectedModelId }];
 
     if (request.allowedFallbacks) {
+      const requireTools = request.requireTools ?? true;
+      const requireStructured = request.requireStructuredOutput ?? true;
       for (const fb of request.allowedFallbacks) {
         if (fb === decision.selectedProvider) continue;
-        // Validate every explicit fallback against policy before ever attempting it
+        // Validate every explicit fallback against policy AND required capabilities before attempting
         assertProviderAuthorized(this.policy, fb);
         const fbConfig = this.configs.get(fb);
-        if (fbConfig) {
-          attemptProviders.push({ provider: fb, modelId: fbConfig.defaultModelId });
+        if (!fbConfig) continue;
+        const fbCaps = fbConfig.capabilities ?? DEFAULT_CAPABILITIES;
+        if ((requireTools && !fbCaps.tools) || (requireStructured && !fbCaps.structuredOutput)) {
+          continue;
         }
+        attemptProviders.push({ provider: fb, modelId: fbConfig.defaultModelId });
       }
     }
 

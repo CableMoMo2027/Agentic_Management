@@ -1,6 +1,6 @@
 # Phase 06 — Provider & Coding Agent Integration
 
-**Status:** IN_PROGRESS (`P06-01..03` DONE; `P06-04` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** DONE (`P06-01..04` all `DONE` with verified QA evidence and Independent Tech Lead approval `c5da405c-7e03-4acf-8f13-313fd2f8f08c`). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P06-01 — Complete native provider matrix
 
@@ -55,9 +55,11 @@
 
 ## P06-04 — Certify provider and adapter policy compatibility
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P06-01 P06-03
 - Decisions: 062 066 067 069
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors, 0 minors; Phase 06 exit confirmed)
+- Evidence: `apps/runner/src/provider-adapter-certification.ts`, `apps/runner/src/provider-matrix.ts` (closed `P06-01` MINOR-1/MINOR-2), `tests/integration/p06-04-policy-certification.integration.test.ts` (unified 5-provider + 4-adapter certification under shared `SB-06`/`SEC-09`/`REC-08`/`PERF-07` policy, unsupported adapter blocks MVP completeness; 8/8 non-Docker suites / 27/27 tests PASS in 16.07s)
 - Relevant specifications: [DEPENDENCY_COMPATIBILITY](../docs/specifications/DEPENDENCY_COMPATIBILITY.md), [SANDBOX_PROFILES](../docs/specifications/SANDBOX_PROFILES.md), [ERROR_HANDLING](../docs/specifications/ERROR_HANDLING.md)
 
 **Implementation scope:** Exercise all confirmed providers/adapters under the same sandbox/egress/tool policy and error/cancel/usage normalization; authorized credentials only.

@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 IN_PROGRESS (`P06-01..03` DONE — 24/36 tasks DONE)** (5-provider native matrix + all 4 CLI adapters Codex/Claude Code/Gemini CLI/OpenCode independently Tech Lead `APPROVED`; next: `P06-04` to close Phase 06).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`P06-01..04` all independently Tech Lead `APPROVED`; 5 native providers + 4 CLI adapters certified under `SB-06`/`SEC-09`/`REC-08`/`PERF-07`; **25/36 tasks DONE**; next: `P07-01` Human Virtual Office).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -10,7 +10,7 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 03 | DONE | `P03-01..04` DONE (`854c7f3`, all 4 independently Tech Lead `APPROVED`; `AC-01/02/03`, `SEC-02/05/07/10/12`, `REC-04/05`, `PERF-08` PASS) |
 | 04 | DONE | `P04-01..03` DONE (`2ae999c`, all 3 independently Tech Lead `APPROVED`; Next.js 16.5.0 + Monaco + xterm.js + `node-pty` + `SEC-16`/`PERF-09` PASS) |
 | 05 | DONE | `P05-01..02` DONE (`f332681`, both independently Tech Lead `APPROVED`; `phaser@4.2.1`, isolated frame store, Project-Original-MIT assets, `PERF-05` adaptive 60/30 FPS + offscreen pause, truthful runner projection & stale event resync) |
-| 06 | IN_PROGRESS | `P06-01..03` DONE (native 5-provider matrix + all 4 CLI adapters Codex/Claude Code/Gemini CLI/OpenCode, `REC-08`, `PERF-07`, `SB-06`, `SEC-09`; independently Tech Lead `APPROVED`) |
+| 06 | DONE | `P06-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 5 native providers + 4 CLI adapters certified under `SB-06`/`SEC-09`/`REC-08`/`PERF-07`; 8/8 non-Docker suites / 27/27 tests PASS) |
 | 07 | NOT_STARTED | None |
 | 08 | NOT_STARTED | None |
 | 09 | NOT_STARTED | None |
@@ -442,4 +442,21 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p06-02-codex-claude-adapters.integration.test.ts tests/integration/p06-03-gemini-opencode-adapters.integration.test.ts` -> exit `0` (2/2 suites, 6/6 tests PASS in 6.51s)
   - `bun run test:governance` -> exit `0` (24/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P06-03` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (24/36 tasks DONE). Next task: `P06-04` (Certify provider and adapter policy compatibility — final task of Phase 06).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P06-03` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (24/36 tasks DONE). Committed on `main` at `8d27db16c57c32b62a0c6595b7bd70f80d53b9d5`.
+
+## Session 2026-12-07 (26) — P06-04 Certify Provider & Adapter Policy Compatibility & Phase 06 Exit (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P06-04`, branch `main`, base commit `8d27db16c57c32b62a0c6595b7bd70f80d53b9d5`.
+- Actual scope & Decision IDs: Closed both `P06-01` Tech Lead MINORs in `apps/runner/src/provider-matrix.ts` (IPv6 loopback `'[::1]'` support in `assertLocalEndpointSafe` + capability filtering on `allowedFallbacks` in `invokeWithPolicy`); implemented `apps/runner/src/provider-adapter-certification.ts` (`certifyProviderAndAdapterPolicyMatrix`) exercising all 5 required native providers and all 4 required coding CLI adapters under the exact same `SB-06`/`SEC-09`/`REC-08`/`PERF-07` policy and blocking MVP completeness (`certified: false`, `mvpComplete: false`) whenever any provider or adapter is missing or unsupported; verified in `tests/integration/p06-04-policy-certification.integration.test.ts`. Decisions: `062 066 067 069`.
+- Lockfile digest (`bun.lock` SHA-256): `654796035C56AE6556A8491A695C8684A43CA2D69912C309AC5CC28B57F93A59` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`):
+  - `bun run build` -> exit `0` (7/7 packages)
+  - `bun run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 106 files 0 warnings + ESLint boundary checks passed)
+  - `bun run test` -> exit `0` (6/6 unit tests)
+  - `bun run validate:contracts` -> exit `0`
+  - `bun run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p06-01-provider-matrix.integration.test.ts tests/integration/p06-02-codex-claude-adapters.integration.test.ts tests/integration/p06-03-gemini-opencode-adapters.integration.test.ts tests/integration/p06-04-policy-certification.integration.test.ts tests/integration/p02-02-model-tool-loop.integration.test.ts tests/integration/p04-03-adaptive-workspace.integration.test.ts tests/integration/p05-01-phaser-foundation.integration.test.ts tests/integration/p05-02-ai-office-state.integration.test.ts` -> exit `0` (8/8 suites, 27/27 tests PASS in 16.07s)
+  - `bun run test:governance` -> exit `0` (25/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+  - **Not run / limitations:** Docker/Postgres integration suites were NOT RUN while Docker Desktop was stopped (zero DB/Docker files modified in Phase 06; re-run full regression when Docker Desktop is active); live external third-party provider API calls require opt-in Owner BYOK keys.
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P06-04` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors; **Phase 06 Exit Confirmed**). Status: `DONE` (**Phase 06 DONE**, 25/36 tasks DONE). Next task: `P07-01` (Phase 07 — Human Virtual Office invitation & multiplayer slice).
