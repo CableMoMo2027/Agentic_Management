@@ -26,6 +26,19 @@ export {
 } from './human-ai-consultation.js';
 export { ProblemException, ProblemExceptionFilter } from './problem.js';
 export {
+  ALLOWLISTED_SYNC_FIELDS,
+  type AllowedStatusProjectionPayload,
+  type AuthorityLeaseHistoryRow,
+  type InboxApplyResult,
+  type InboxApplyStatus,
+  ResilientAuthorityController,
+  SelectiveSyncInbox,
+  SelectiveSyncOutbox,
+  type StoredStatusProjection,
+  type SyncOutboxEvent,
+  validateAllowlistedSyncPayload,
+} from './selective-sync.js';
+export {
   type ActiveScreenShareSession,
   createLiveKitServerPort,
   type IssuedMediaToken,

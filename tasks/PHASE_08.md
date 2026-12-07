@@ -1,12 +1,14 @@
 # Phase 08 — Hybrid Collaboration & Deployment
 
-**Status:** NOT_STARTED. Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** IN_PROGRESS (`P08-01` DONE; `P08-02..04` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P08-01 — Selective sync and resilient authority
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P01-03 P03-03 P07-02
 - Decisions: 008 010 015 027 042 043 063 064 069
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors)
+- Evidence: `apps/api/src/selective-sync.ts`, `tests/integration/p08-01-selective-sync-authority.integration.test.ts` (`AC-11`, `REC-06`, `REC-11`: allowlisted 6-field metadata projection rejecting private fields `403 PRIVATE_DATA_UPLOAD_FORBIDDEN`, transactional outbox/inbox dedup + digest conflict alert + monotonic `(authorityEpoch, sequence)` guard + gap snapshot convergence + `410` retention watermark + revocation denial, single host/runner authority with independent transfer & no auto-failover; 3/3 PASS in 10ms)
 - Relevant specifications: [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [USER_STORIES](../docs/product/USER_STORIES.md), [SYSTEM_ARCHITECTURE](../docs/architecture/SYSTEM_ARCHITECTURE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [DATABASE_DESIGN](../docs/architecture/DATABASE_DESIGN.md), [API_CONTRACTS](../docs/architecture/API_CONTRACTS.md), [EVENT_PROTOCOL](../docs/architecture/EVENT_PROTOCOL.md), [AGENT_ARCHITECTURE](../docs/agents/AGENT_ARCHITECTURE.md), [ORCHESTRATION](../docs/agents/ORCHESTRATION.md), [MODEL_ROUTING](../docs/agents/MODEL_ROUTING.md), [MEMORY_SYSTEM](../docs/agents/MEMORY_SYSTEM.md), [VIRTUAL_OFFICE](../docs/design/VIRTUAL_OFFICE.md), [SECURITY](../docs/security/SECURITY.md), [PERMISSION_MATRIX](../docs/security/PERMISSION_MATRIX.md), [DATA_PRIVACY](../docs/security/DATA_PRIVACY.md), [TESTING_STRATEGY](../docs/development/TESTING_STRATEGY.md), [DEPLOYMENT](../docs/development/DEPLOYMENT.md), [DATA_SYNC_PROTOCOL](../docs/specifications/DATA_SYNC_PROTOCOL.md), [EVENT_PROTOCOL](../docs/specifications/EVENT_PROTOCOL.md), [RECOVERY_PROTOCOL](../docs/specifications/RECOVERY_PROTOCOL.md)
 
 **Implementation scope:** Implement allowlisted metadata/status sync, transactional outbox/inbox, version conflict and dedup; backup/restore and host lifecycle slice.
