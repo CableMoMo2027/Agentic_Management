@@ -254,6 +254,10 @@ export {
   type RemoteRelayCommandEnvelope,
   type X25519KeyPair,
 } from './remote-relay.js';
+export {
+  OutboundRemoteRelayClient,
+  RemoteRelayPgPersistence,
+} from './remote-relay-transport.js';
 
 export function describeRunnerRuntime() {
   const env = parseServerEnv(process.env);

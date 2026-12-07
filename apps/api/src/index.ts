@@ -39,6 +39,11 @@ export {
   validateAllowlistedSyncPayload,
 } from './selective-sync.js';
 export {
+  SelectiveSyncPgStore,
+  signAccountLinkProofEd25519,
+  signAccountLinkProofHmac,
+} from './selective-sync-pg.js';
+export {
   type ActiveScreenShareSession,
   createLiveKitServerPort,
   type IssuedMediaToken,

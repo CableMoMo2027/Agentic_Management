@@ -50,15 +50,15 @@
 
 ## 5. Known Limitations & Owner Release Gates
 - **No Unapproved Push/Deploy:** Commits remain local on `main` until the Owner explicitly authorizes `git push` or deployment.
-- **Pre-Production Staging & Cloud Wiring Checks (Tier 3):**
-  - `apps/api/src/app.ts` currently mounts `WorkspacesController` as the NestJS/Fastify reference route; mounting the remaining OpenAPI 3.1 HTTP controllers into a standalone `apps/api/src/main.ts` server is required before cloud multi-user deployment.
-  - `SelectiveSyncOutbox`/`SelectiveSyncInbox` (`apps/api/src/selective-sync.ts`) and `OutboundRemoteRelayController` (`apps/runner/src/remote-relay.ts`) are verified in-memory domain controllers; wiring PostgreSQL persistence (`outbox_events`, `inbox_events`, `runner_leases`, durable replay sets) and outbound WebSocket transport is required before cloud/hybrid production launch.
+- **Pre-Production Staging Checks:**
   - `PERF-04` 30-minute continuous soak test with 10 live browser + voice participants is not run in automated CI and should be executed on Owner staging hardware before public launch.
   - External BYOK AI provider calls (OpenAI, Anthropic, Gemini, OpenRouter), cloud Supabase, and cloud LiveKit deployments require Owner-supplied credentials and production topology selection (`OPEN_QUESTIONS.md`).
   - Enhanced container runtime (`gVisor`/`runsc`) is not installed on the Windows 11 WSL2 dev host and correctly fails closed (`UNSUPPORTED_RUNTIME`) when requested; Linux staging/production hosts with `runsc` can enable it without code changes.
   - Signed binary/container artifact publishing awaits Owner selection of the release signing key & distribution channel.
 
 ## 6. Mandatory Sign-Offs
-- **QA Evidence:** Full `31/31` integration suites (`89/89` tests) + `2/2` unit suites (`6/6` tests) + Next.js 16.5.0 build + OpenAPI/AsyncAPI + CI negative gates + governance + doc validator verified on integrated revision.
+- **Start API Server (`127.0.0.1:4000`):** `bun run --cwd apps/api start` (`apps/api/dist/main.js`, fail-closed without `DATABASE_URL`)
+- **OS Service Templates:** Linux systemd unit (`infra/service/agentic-local-runner.service`) & Windows 11 Task Scheduler installer (`infra/service/install-windows-service.ps1`)
+- **QA Evidence:** Full `35/35` integration suites + `2/2` unit suites (`6/6` tests) + Next.js 16.5.0 build + OpenAPI/AsyncAPI + CI negative gates + governance + doc validator verified on integrated revision.
 - **Independent Tech Lead Review:** `c5da405c-7e03-4acf-8f13-313fd2f8f08c` (distinct identity from author) — **APPROVED** (0 blockers, 0 majors, 0 minors).
 - **Owner Release Approval:** Pending Owner confirmation before `git push` / deployment.
