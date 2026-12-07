@@ -1,6 +1,6 @@
 # Phase 08 — Hybrid Collaboration & Deployment
 
-**Status:** IN_PROGRESS (`P08-01..02` DONE; `P08-04`, `P08-03` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** IN_PROGRESS (`P08-01`, `P08-02`, `P08-04` DONE; `P08-03` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P08-01 — Selective sync and resilient authority
 
@@ -53,9 +53,11 @@
 
 ## P08-04 — Validate selective sync and remote revocation
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P08-02
 - Decisions: 063 064 066 069
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors, 0 minors)
+- Evidence: `apps/api/src/selective-sync.ts` (closed `P08-01` MINOR-1), `apps/runner/src/remote-relay.ts` (closed `P08-02` MINOR-1/MINOR-2 + `evaluateOfflineProjectPolicy`), `tests/integration/p08-04-sync-revocation-validation.integration.test.ts` (`REC-06`, `SEC-13`, `AC-11`, `AC-12`: monotonic snapshot cursor protection, independent `commandId`/`nonce` replay denial, coordinated relay+sync revocation, permitted offline mode personal vs shared TTL fail-closed; 3/3 suites / 7/7 tests PASS in 4.01s)
 - Relevant specifications: [DATA_SYNC_PROTOCOL](../docs/specifications/DATA_SYNC_PROTOCOL.md), [EVENT_PROTOCOL](../docs/specifications/EVENT_PROTOCOL.md), [API_SPECIFICATION](../docs/specifications/API_SPECIFICATION.md), [RECOVERY_PROTOCOL](../docs/specifications/RECOVERY_PROTOCOL.md)
 
 **Implementation scope:** Test outbox/inbox atomicity, duplicates/gaps, stale authority epoch, revocation, relay consent and E2EE; reconcile uncertain side effects; test local work during permitted offline mode.

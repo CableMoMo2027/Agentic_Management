@@ -37,8 +37,9 @@ describe('P08-02 (AC-12 & SEC-13): Outbound remote relay, X25519 E2EE, anti-repl
     expect(clientDerived.sasCode).toBe(session.sasCode);
     expect(clientDerived.aesKey.equals(session.sharedAesKey)).toBe(true);
 
-    // Wrong SAS rejected
-    expect(() => relay.confirmSasPairing(session.sessionId, '000000')).toThrowError(
+    // Wrong SAS rejected (guaranteed distinct from derived code)
+    const wrongSas = session.sasCode === '000000' ? '111111' : '000000';
+    expect(() => relay.confirmSasPairing(session.sessionId, wrongSas)).toThrowError(
       /SAS pairing code mismatch/i,
     );
 

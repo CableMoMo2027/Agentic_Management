@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 DONE** (`ef731c9`), **Phase 08 IN_PROGRESS (`P08-01..02` DONE — 31/36 tasks DONE)** (Selective sync + X25519 E2EE outbound remote relay independently Tech Lead `APPROVED`; next: `P08-04` then `P08-03`).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 DONE** (`ef731c9`), **Phase 08 IN_PROGRESS (`P08-01/02/04` DONE — 32/36 tasks DONE)** (Selective sync, X25519 E2EE outbound relay & cross-layer revocation/offline validation independently Tech Lead `APPROVED`; next: `P08-03` Package & verify all 3 modes + Dev CLI to close Phase 08).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -12,7 +12,7 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 05 | DONE | `P05-01..02` DONE (`f332681`, both independently Tech Lead `APPROVED`; `phaser@4.2.1`, isolated frame store, Project-Original-MIT assets, `PERF-05` adaptive 60/30 FPS + offscreen pause, truthful runner projection & stale event resync) |
 | 06 | DONE | `P06-01..04` DONE (`aca5b52`, all 4 independently Tech Lead `APPROVED`; 5 native providers + 4 CLI adapters certified under `SB-06`/`SEC-09`/`REC-08`/`PERF-07`) |
 | 07 | DONE | `P07-01..04` DONE (`ef731c9`, all 4 independently Tech Lead `APPROVED`; `socket.io@4.8.4` multiplayer/chat/revocation/DND + `livekit-server-sdk@2.20.1` spatial voice/screen share + Human–AI consultation, `AC-09/10`, `SEC-11/17`) |
-| 08 | IN_PROGRESS | `P08-01..02` DONE (selective sync outbox/inbox + single authority + X25519/AES-256-GCM E2EE outbound remote relay, `AC-11/12`, `REC-06/11`, `SEC-13`) |
+| 08 | IN_PROGRESS | `P08-01/02/04` DONE (selective sync outbox/inbox + single authority + X25519 E2EE relay + cross-layer revocation & offline validation, `AC-11/12`, `REC-06/11`, `SEC-13`; 7/7 PASS) |
 | 09 | NOT_STARTED | None |
 
 ## Current blockers / unresolved prerequisites
@@ -558,4 +558,20 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p08-02-remote-relay.integration.test.ts` -> exit `0` (2/2 PASS in 14ms)
   - `bun run test:governance` -> exit `0` (31/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P08-02` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 `timingSafeEqual` SAS check & MINOR-2 independent `commandId`/`nonce` replay sets tracked for `P08-04`). Status: `DONE` (31/36 tasks DONE). Next task: `P08-04` (Validate selective sync & remote revocation, prerequisite for `P08-03`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P08-02` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 `timingSafeEqual` SAS check & MINOR-2 independent `commandId`/`nonce` replay sets tracked for `P08-04`). Status: `DONE` (31/36 tasks DONE). Committed on `main` at `58b29374ab35b295e02c4cedabf92ae2d66dc674`.
+
+## Session 2026-12-07 (33) — P08-04 Validate Selective Sync & Remote Revocation (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P08-04`, branch `main`, base commit `58b29374ab35b295e02c4cedabf92ae2d66dc674`.
+- Actual scope & Decision IDs: Closed all 3 prior Phase 08 Tech Lead MINORs (`apps/api/src/selective-sync.ts` monotonic `lastSeqByScope` guard on `applyAuthorizedSnapshot`; `apps/runner/src/remote-relay.ts` `timingSafeEqual` 6-digit SAS check + independent `seenCommandIds`/`seenNonces` replay tracking) and implemented `evaluateOfflineProjectPolicy` (indefinite offline for `personal_local` vs cached grant TTL fail-closed for `shared`); verified end-to-end across selective sync, X25519 E2EE relay, coordinated revocation, authority transfer, and offline mode in `tests/integration/p08-04-sync-revocation-validation.integration.test.ts`. Decisions: `063 064 066 069`.
+- Lockfile digest (`bun.lock` SHA-256): `09992E095E0773A5AA9374A534A526E48FBA59240CC3F3ED2EEA6773776F4CFE` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`):
+  - `bun run build` -> exit `0` (7/7 packages)
+  - `bun run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 120 files 0 warnings + ESLint boundary checks passed)
+  - `bun run test` -> exit `0` (6/6 unit tests)
+  - `bun run validate:contracts` -> exit `0`
+  - `bun run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p08-01-selective-sync-authority.integration.test.ts tests/integration/p08-02-remote-relay.integration.test.ts tests/integration/p08-04-sync-revocation-validation.integration.test.ts` -> exit `0` (3/3 suites, 7/7 tests PASS in 4.01s)
+  - `bun run test:governance` -> exit `0` (32/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P08-04` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (32/36 tasks DONE). Next task: `P08-03` (Package & verify all 3 modes + reproducible Dev CLI/Compose — closes Phase 08).

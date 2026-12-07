@@ -8,6 +8,7 @@ import {
   type KeyObject,
   randomBytes,
   randomUUID,
+  timingSafeEqual,
 } from 'node:crypto';
 import { RunnerProblemError } from './errors.js';
 
@@ -171,6 +172,7 @@ export class OutboundRemoteRelayController {
   readonly publicRunnerPortRequired = false as const;
 
   private readonly sessions = new Map<string, PairedRelaySession>();
+  private readonly seenCommandIds = new Set<string>();
   private readonly seenNonces = new Set<string>();
   private readonly journal: RelayJournalEntry[] = [];
   private nextJournalSeq = 0;
@@ -240,7 +242,11 @@ export class OutboundRemoteRelayController {
   confirmSasPairing(sessionId: string, providedSasCode: string): boolean {
     const session = this.sessions.get(sessionId);
     if (!session || session.revoked) return false;
-    if (session.sasCode !== providedSasCode) {
+    const expectedBuf = Buffer.from(session.sasCode, 'utf8');
+    const providedBuf = Buffer.from(providedSasCode, 'utf8');
+    const matched =
+      expectedBuf.length === providedBuf.length && timingSafeEqual(expectedBuf, providedBuf);
+    if (!matched) {
       throw new RunnerProblemError({
         type: 'urn:agentic:problem:sas-mismatch',
         title: '6-digit SAS pairing code mismatch; possible MITM rejected',
@@ -289,12 +295,13 @@ export class OutboundRemoteRelayController {
       });
     }
 
-    // Anti-replay check on (sessionId, commandId/nonce)
-    const replayKey = `${cmd.sessionId}:${cmd.commandId}:${cmd.nonce}`;
-    if (this.seenNonces.has(replayKey)) {
+    // Anti-replay check independently on commandId and nonce per session (P08-02 MINOR-2)
+    const cmdKey = `${cmd.sessionId}:cmd:${cmd.commandId}`;
+    const nonceKey = `${cmd.sessionId}:nonce:${cmd.nonce}`;
+    if (this.seenCommandIds.has(cmdKey) || this.seenNonces.has(nonceKey)) {
       throw new RunnerProblemError({
         type: 'urn:agentic:problem:relay-replay',
-        title: `Replayed remote command '${cmd.commandId}' rejected`,
+        title: `Replayed remote command '${cmd.commandId}' or nonce rejected`,
         status: 409,
         category: 'security',
         code: 'RELAY_REPLAY_DETECTED',
@@ -331,7 +338,8 @@ export class OutboundRemoteRelayController {
       decryptedPreview = decryptRelayE2eeFrame(session.sharedAesKey, cmd.e2eeFrame);
     }
 
-    this.seenNonces.add(replayKey);
+    this.seenCommandIds.add(cmdKey);
+    this.seenNonces.add(nonceKey);
     this.nextJournalSeq += 1;
     const entry: RelayJournalEntry = {
       journalSeq: this.nextJournalSeq,
@@ -360,4 +368,32 @@ export class OutboundRemoteRelayController {
     }
     return this.journal.filter((e) => e.sessionId === sessionId && e.journalSeq > afterSeq);
   }
+}
+
+export interface OfflineWorkPolicyDecision {
+  readonly allowed: boolean;
+  readonly reason:
+    | 'personal_local_indefinite'
+    | 'shared_within_cached_grant_ttl'
+    | 'SHARED_GRANT_TTL_EXPIRED_OFFLINE';
+}
+
+/**
+ * Evaluates permitted local work during offline mode (`DATA_SYNC_PROTOCOL.md`, `P08-04`):
+ * - Personal local projects continue offline indefinitely.
+ * - Shared projects continue offline ONLY within cached grant TTL, then fail closed.
+ */
+export function evaluateOfflineProjectPolicy(input: {
+  readonly projectKind: 'personal_local' | 'shared';
+  readonly cachedGrantExpiresAtMs?: number;
+  readonly nowMs?: number;
+}): OfflineWorkPolicyDecision {
+  if (input.projectKind === 'personal_local') {
+    return { allowed: true, reason: 'personal_local_indefinite' };
+  }
+  const now = input.nowMs ?? Date.now();
+  if (input.cachedGrantExpiresAtMs !== undefined && now <= input.cachedGrantExpiresAtMs) {
+    return { allowed: true, reason: 'shared_within_cached_grant_ttl' };
+  }
+  return { allowed: false, reason: 'SHARED_GRANT_TTL_EXPIRED_OFFLINE' };
 }

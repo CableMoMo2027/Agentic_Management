@@ -384,10 +384,17 @@ export class SelectiveSyncInbox {
       }
     }
 
-    this.lastSeqByScope.set(input.scopeId, {
-      epoch: input.authorityEpoch,
-      seq: input.sequence,
-    });
+    const currentCursor = this.lastSeqByScope.get(input.scopeId);
+    if (
+      !currentCursor ||
+      input.authorityEpoch > currentCursor.epoch ||
+      (input.authorityEpoch === currentCursor.epoch && input.sequence > currentCursor.seq)
+    ) {
+      this.lastSeqByScope.set(input.scopeId, {
+        epoch: input.authorityEpoch,
+        seq: input.sequence,
+      });
+    }
   }
 
   getProjection(projectId: string, aggregateId: string): StoredStatusProjection | null {
