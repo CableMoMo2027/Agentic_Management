@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 export type DeploymentModeKind = 'local' | 'hybrid' | 'cloud-office-only';
 
@@ -123,6 +123,24 @@ function sha256Buffer(buf: Buffer): string {
   return createHash('sha256').update(buf).digest('hex');
 }
 
+function resolveContainedPath(baseDir: string, relativePath: string): string {
+  if (
+    relativePath.length === 0 ||
+    isAbsolute(relativePath) ||
+    /^[a-zA-Z]:/.test(relativePath) ||
+    relativePath.includes('\0')
+  ) {
+    throw new Error(`PATH_TRAVERSAL_FORBIDDEN:${relativePath}`);
+  }
+  const root = resolve(baseDir);
+  const candidate = resolve(root, relativePath);
+  const rel = relative(root, candidate);
+  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
+    throw new Error(`PATH_TRAVERSAL_FORBIDDEN:${relativePath}`);
+  }
+  return candidate;
+}
+
 /**
  * Creates a disposable backup bundle with SHA-256 artifact manifest (`REC-09`).
  */
@@ -137,8 +155,8 @@ export function createVerifiedBackupBundle(input: {
   const artifacts: BackupArtifactEntry[] = [];
 
   for (const rel of input.relativeFiles) {
-    const src = join(input.sourceDir, rel);
-    const dst = join(input.backupDir, rel);
+    const src = resolveContainedPath(input.sourceDir, rel);
+    const dst = resolveContainedPath(input.backupDir, rel);
     const data = readFileSync(src);
     mkdirSync(dirname(dst), { recursive: true });
     writeFileSync(dst, data);
@@ -176,7 +194,15 @@ export function restoreAndVerifyBackupBundle(input: {
 
   mkdirSync(input.restoreTargetDir, { recursive: true });
   for (const entry of manifest.artifacts) {
-    const backedUp = join(input.backupDir, entry.relativePath);
+    let backedUp: string;
+    let restoredPath: string;
+    try {
+      backedUp = resolveContainedPath(input.backupDir, entry.relativePath);
+      restoredPath = resolveContainedPath(input.restoreTargetDir, entry.relativePath);
+    } catch {
+      mismatches.push(`PATH_TRAVERSAL_FORBIDDEN:${entry.relativePath}`);
+      continue;
+    }
     if (!existsSync(backedUp)) {
       mismatches.push(`MISSING_BACKUP_FILE:${entry.relativePath}`);
       continue;
@@ -187,7 +213,6 @@ export function restoreAndVerifyBackupBundle(input: {
       mismatches.push(`HASH_MISMATCH:${entry.relativePath}`);
       continue;
     }
-    const restoredPath = join(input.restoreTargetDir, entry.relativePath);
     mkdirSync(dirname(restoredPath), { recursive: true });
     writeFileSync(restoredPath, data);
     verifiedFiles += 1;

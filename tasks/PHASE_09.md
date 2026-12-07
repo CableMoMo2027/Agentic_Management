@@ -1,12 +1,14 @@
 # Phase 09 — MVP Release Validation
 
-**Status:** NOT_STARTED. Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** IN_PROGRESS (`P09-01` DONE; `P09-03`, `P09-02` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P09-01 — Full acceptance and regression matrix
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P08-03 P05-02
 - Decisions: 052 053 054 055 056 057 059 066 067 068 069 003
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors, 0 minors)
+- Evidence: `packages/config/src/deployment-modes.ts` (closed `P08-03` MINOR-1 via `resolveContainedPath` traversal containment), `tests/integration/p09-01-acceptance-regression-matrix.integration.test.ts` (`AC-01..15` traceability, Decision 068 10 concurrent office users over real Socket.IO with 0 per-frame DB writes & 0 React churn, `REC-09` traversal regression); full live regression on Docker Engine 29.4.3 (`30/30` integration suites, `85/85` tests PASS, 0 skipped) + Next.js 16.5.0 production build + contracts + CI gates PASS
 - Relevant specifications: [PRD](../docs/product/PRD.md), [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [USER_STORIES](../docs/product/USER_STORIES.md), [USER_FLOWS](../docs/product/USER_FLOWS.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [REPOSITORY_STRUCTURE](../docs/architecture/REPOSITORY_STRUCTURE.md), [AGENT_ARCHITECTURE](../docs/agents/AGENT_ARCHITECTURE.md), [AGENT_ROLES](../docs/agents/AGENT_ROLES.md), [MODEL_ROUTING](../docs/agents/MODEL_ROUTING.md), [CODING_ADAPTERS](../docs/agents/CODING_ADAPTERS.md), [QUALITY_GATES](../docs/agents/QUALITY_GATES.md), [AI_MANAGEMENT](../docs/design/AI_MANAGEMENT.md), [VIRTUAL_OFFICE](../docs/design/VIRTUAL_OFFICE.md), [SECURITY](../docs/security/SECURITY.md), [DATA_PRIVACY](../docs/security/DATA_PRIVACY.md), [DEVELOPMENT_GUIDE](../docs/development/DEVELOPMENT_GUIDE.md), [CODING_STANDARDS](../docs/development/CODING_STANDARDS.md), [TESTING_STRATEGY](../docs/development/TESTING_STRATEGY.md), [ACCEPTANCE_CRITERIA](../docs/development/ACCEPTANCE_CRITERIA.md), [DEPLOYMENT](../docs/development/DEPLOYMENT.md), [THREAT_MODEL](../docs/specifications/THREAT_MODEL.md), [SANDBOX_PROFILES](../docs/specifications/SANDBOX_PROFILES.md), [BENCHMARK_PLAN](../docs/specifications/BENCHMARK_PLAN.md), [RECOVERY_PROTOCOL](../docs/specifications/RECOVERY_PROTOCOL.md)
 
 **Implementation scope:** Execute AC-01..15 on agreed fixtures/OS; collect actual results, security and privacy tests, performance budgets/reference workload; resolve failed mandatory checks.
