@@ -1,6 +1,6 @@
 # Phase 06 — Provider & Coding Agent Integration
 
-**Status:** IN_PROGRESS (`P06-01` DONE; `P06-02..04` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** IN_PROGRESS (`P06-01..02` DONE; `P06-03..04` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P06-01 — Complete native provider matrix
 
@@ -21,9 +21,11 @@
 
 ## P06-02 — Codex and Claude Code adapters
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P02-03
 - Decisions: 016 017 041 048 055 062 067
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors)
+- Evidence: `apps/runner/src/coding-adapters.ts`, `tests/integration/p06-02-codex-claude-adapters.integration.test.ts` (`SB-06` partial matrix: Codex & Claude Code headless CLI adapters in real Git worktrees with scrubbed `.agentic-home` env, real Git diff + usage, tool/MCP denial, auth failure secret redaction, `AbortSignal` cancel, `403 UNSUPPORTED_BY_POLICY` fail-closed guards, and `deliveryStatus='pending_qa_and_independent_review'` on exit 0; 3/3 PASS)
 - Relevant specifications: [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [SYSTEM_ARCHITECTURE](../docs/architecture/SYSTEM_ARCHITECTURE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [API_CONTRACTS](../docs/architecture/API_CONTRACTS.md), [REPOSITORY_STRUCTURE](../docs/architecture/REPOSITORY_STRUCTURE.md), [AGENT_ARCHITECTURE](../docs/agents/AGENT_ARCHITECTURE.md), [ORCHESTRATION](../docs/agents/ORCHESTRATION.md), [MODEL_ROUTING](../docs/agents/MODEL_ROUTING.md), [CODING_ADAPTERS](../docs/agents/CODING_ADAPTERS.md), [SECURITY](../docs/security/SECURITY.md), [SANDBOX_POLICY](../docs/security/SANDBOX_POLICY.md), [TESTING_STRATEGY](../docs/development/TESTING_STRATEGY.md), [ACCEPTANCE_CRITERIA](../docs/development/ACCEPTANCE_CRITERIA.md), [DEPLOYMENT](../docs/development/DEPLOYMENT.md), [DEPENDENCY_COMPATIBILITY](../docs/specifications/DEPENDENCY_COMPATIBILITY.md), [SANDBOX_PROFILES](../docs/specifications/SANDBOX_PROFILES.md)
 
 **Implementation scope:** Implement supported programmatic interfaces and normalized events; policy-controlled workspace, auth, cancellation and evidence collection.

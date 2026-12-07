@@ -9,6 +9,26 @@ export {
   type ToolAuditEntry,
 } from './agent-tool-loop.js';
 export {
+  type AdapterAuthConfig,
+  type AdapterAuthTier,
+  type AdapterCapabilities,
+  type AdapterExecutionResult,
+  type AdapterFactoryOptions,
+  type AdapterPolicyGuards,
+  type AdapterRunHandle,
+  type AdapterRunState,
+  type AdapterStartInput,
+  assertAdapterPolicyCompliant,
+  buildScrubbedAdapterEnv,
+  type CodingAdapterId,
+  type CodingAgentAdapter,
+  createClaudeCodeAdapter,
+  createCodexAdapter,
+  createHeadlessCliAdapter,
+  type HeadlessCliAdapterSpec,
+  type NormalizedAdapterEvent,
+} from './coding-adapters.js';
+export {
   beginSideEffectCommand,
   computeDeliveryActionDigest,
   confirmTaskStopped,
