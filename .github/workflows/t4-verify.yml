@@ -64,6 +64,7 @@ jobs:
         with:
           bun-version: '1.4.5'
       - run: bun install --frozen-lockfile
+      - run: npm run build
       - run: npm run typecheck
 
   test:
@@ -80,6 +81,7 @@ jobs:
         with:
           bun-version: '1.4.5'
       - run: bun install --frozen-lockfile
+      - run: npm run build
       - run: npm run test
 
   build:

@@ -119,7 +119,7 @@ Run it as the **only command in the tool call**, with plain `gh` (no wrappers, n
 | หลังแก้ bug | `/post-mortem` | บันทึก root cause + fix + validation |
 | หลังเขียน/เปลี่ยนโค้ด | `/simplify` | ก่อน commit — เช็ค over-engineering |
 | แก้ UI / frontend | `/impeccable` | ทุกครั้งที่แตะ component หรือ CSS |
-| ก่อน merge / ship | `/code-review` + `/scrutinize` | ตรวจความถูกต้อง + มุมมองคนนอก เมื่อเปิด `requireOpenCodeReview` review ของ OpenCode จะทำหน้าที่แทน ดู [Review gates](#review-gates--opencode-merge-gate-1) |
+| ก่อน merge / ship | `/code-review` + `/scrutinize` | ตรวจความถูกต้อง + มุมมองคนนอก เมื่อเปิด `requireOpenCodeReview` review ของ OpenCode จะทำหน้าที่แทน ดู [Review gates](#review-gates--opencode-merge-gate) |
 | แตะ security boundary | `/security-review` | ทุกครั้งที่โค้ดข้าม auth/secret/token/sandbox/RLS |
 | หลัง implementation | `/verify` | ยืนยันว่า feature ทำงานจริงในแอป |
 
@@ -133,7 +133,7 @@ Run it as the **only command in the tool call**, with plain `gh` (no wrappers, n
 
 ## OpenCode (reviewer แบบอ่านอย่างเดียว)
 
-OpenCode เป็น **reviewer และผู้ช่วย** จาก model ตัวที่สองของ repo นี้ และ **ไม่แก้โค้ดเลย** ไม่มี job ไหนมี `contents: write` และไม่มี job ไหน commit, push, เปิด PR หรือแก้ไฟล์ review ของ PR จะเป็น **ด่านก่อน merge** เมื่อเปิด `requireOpenCodeReview` ดู [Review gates](#review-gates--opencode-merge-gate-1) และคู่มือการตั้งค่าที่ `docs/agents/opencode-setup.md`
+OpenCode เป็น **reviewer และผู้ช่วย** จาก model ตัวที่สองของ repo นี้ และ **ไม่แก้โค้ดเลย** ไม่มี job ไหนมี `contents: write` และไม่มี job ไหน commit, push, เปิด PR หรือแก้ไฟล์ review ของ PR จะเป็น **ด่านก่อน merge** เมื่อเปิด `requireOpenCodeReview` ดู [Review gates](#review-gates--opencode-merge-gate) และคู่มือการตั้งค่าที่ `docs/agents/opencode-setup.md`
 
 ทุก job รัน action ร่วม `.github/actions/opencode-run`:
 

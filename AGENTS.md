@@ -48,7 +48,7 @@ Use PROGRESS.md template. A session restart must revalidate working tree, curren
 
 ### Repository layout & commands
 - Monorepo (Bun Workspaces + Turborepo local cache, Node.js LTS runtime): `apps/{web,api,runner}`, `packages/{config,contracts,database,observability}`, `contracts/`, `database/`, `infra/`, `scripts/`, `tests/`, `validation/`.
-- Fast verify (synced with `.claude/t4.json` `"verify"` and `.github/workflows/t4-verify.yml`): `npm run lint && npm run typecheck && npm run test && npm run build`
+- Fast verify (synced with `.claude/t4.json` `"verify"` and `.github/workflows/t4-verify.yml`): `npm run build && npm run lint && npm run typecheck && npm run test`
 - Full / integration checks: `npm run validate:contracts`, `npm run test:ci-gates`, `npm run test:integration` (requires Docker), `npm run validate:docs`.
 
 ### Writing & tracker conventions
