@@ -13,6 +13,8 @@ import {
 import { RemoteRelayCommandEnvelopeSchema } from '@agentic-management/contracts';
 import { RunnerProblemError } from './errors.js';
 
+export const DEFAULT_ROTATE_EVERY_N_FRAMES = 16;
+
 export type AllowedRemoteCommandKind =
   | 'read_status'
   | 'approve_delivery'
@@ -64,7 +66,10 @@ export interface PairedRelaySession {
   readonly expiresAtMs: number;
   sasVerified: boolean;
   revoked: boolean;
-  readonly sharedAesKey: Buffer;
+  sharedAesKey: Buffer;
+  keyGeneration: number;
+  e2eeFrameCount: number;
+  framesSinceLastRotation: number;
 }
 
 export interface RemoteRelayCommandEnvelope {
@@ -79,6 +84,24 @@ export interface RemoteRelayCommandEnvelope {
   readonly expiresAtMs: number;
 }
 
+export interface DispatchedRelayCommand {
+  readonly sessionId: string;
+  readonly commandId: string;
+  readonly nonce: string;
+  readonly kind: AllowedRemoteCommandKind;
+  readonly taskId?: string;
+  readonly revision?: number;
+  readonly actionDigest?: string;
+  readonly decryptedPayload?: string;
+  readonly expiresAtMs: number;
+  readonly keyGeneration: number;
+}
+
+export type RelayCommandDispatchHook = (
+  cmd: DispatchedRelayCommand,
+  session: Readonly<PairedRelaySession>,
+) => Promise<Record<string, unknown>> | Record<string, unknown>;
+
 export interface RelayJournalEntry {
   readonly journalSeq: number;
   readonly sessionId: string;
@@ -86,7 +109,84 @@ export interface RelayJournalEntry {
   readonly kind: AllowedRemoteCommandKind;
   readonly status: 'accepted' | 'executed';
   readonly decryptedPreview?: string;
+  readonly keyGeneration?: number;
+  readonly keyRotated?: boolean;
+  readonly dispatchResult?: Record<string, unknown>;
   readonly recordedAt: string;
+}
+
+export interface PersistedRelaySessionRecord {
+  readonly sessionId: string;
+  readonly deviceId: string;
+  readonly ownerUserId: string;
+  readonly sasCode: string;
+  readonly sasVerified: boolean;
+  readonly revoked: boolean;
+  readonly expiresAtMs: number;
+  readonly keyGeneration: number;
+  readonly e2eeFrameCount: number;
+  readonly framesSinceLastRotation: number;
+  readonly sharedAesKey: Buffer;
+}
+
+export interface PersistedRelayReplayResult {
+  readonly accepted: boolean;
+  readonly duplicateReason?: 'command_id' | 'nonce';
+}
+
+export interface RemoteRelayPersistenceAdapter {
+  saveSession(session: PersistedRelaySessionRecord): Promise<void>;
+  updateSessionState(session: PersistedRelaySessionRecord): Promise<void>;
+  loadAllSessions(): Promise<readonly PersistedRelaySessionRecord[]>;
+  claimAntiReplay(input: {
+    readonly sessionId: string;
+    readonly commandId: string;
+    readonly nonce: string;
+  }): Promise<PersistedRelayReplayResult>;
+  recordJournalAndSessionUpdate(input: {
+    readonly session: PersistedRelaySessionRecord;
+    readonly entry: Omit<RelayJournalEntry, 'journalSeq' | 'decryptedPreview'>;
+  }): Promise<{ readonly journalSeq: number }>;
+  listJournalSince(sessionId: string, afterSeq: number): Promise<readonly RelayJournalEntry[]>;
+  getServerTimeMs?(): Promise<number>;
+}
+
+export interface OutboundRemoteRelayControllerOptions {
+  /**
+   * Rotate AES-256-GCM session key via HKDF-SHA256 ratchet after every N E2EE frames.
+   * Defaults to 16 (`DEFAULT_ROTATE_EVERY_N_FRAMES`).
+   */
+  readonly rotateEveryNFrames?: number;
+  /**
+   * Server-side or injected clock returning epoch milliseconds.
+   * Defaults to a monotonic clock anchored to `process.hrtime.bigint()`.
+   */
+  readonly now?: () => number;
+  /**
+   * Optional upper bound on command expiration horizon relative to server time.
+   */
+  readonly maxCommandLifetimeMs?: number;
+  /**
+   * Real command dispatch hook invoked on authorized remote commands
+   * (e.g. `approve_delivery`, `cancel_task`, `pause_task`, `resume_task`, `sensitive_stream_e2ee`).
+   */
+  readonly onDispatchCommand?: RelayCommandDispatchHook;
+  /**
+   * Optional durable persistence adapter (e.g. `RemoteRelayPgPersistence`).
+   */
+  readonly persistence?: RemoteRelayPersistenceAdapter;
+}
+
+/**
+ * Creates a server-monotonic clock anchored to `process.hrtime.bigint()` so OS wall-clock
+ * step-backs cannot rewind expiry evaluation.
+ */
+export function createMonotonicServerClock(baseWallMs = Date.now()): () => number {
+  const startHrNs = process.hrtime.bigint();
+  return () => {
+    const elapsedMs = Number((process.hrtime.bigint() - startHrNs) / 1_000_000n);
+    return baseWallMs + Math.max(0, elapsedMs);
+  };
 }
 
 /**
@@ -125,6 +225,75 @@ export function deriveRelayE2eeSessionKey(input: {
   const sasNum = sasBytes.readUInt32BE(0) % 1_000_000;
   const sasCode = String(sasNum).padStart(6, '0');
   return { aesKey, sasCode };
+}
+
+/**
+ * Performs one forward-secrecy HKDF-SHA256 key ratchet step to derive the next AES-256-GCM key.
+ * Because HKDF-SHA256 is one-way, compromising generation `N+1` does not reveal generation `N`,
+ * and pre-rotation keys cannot decrypt post-rotation frames.
+ */
+export function ratchetRelaySessionKey(input: {
+  readonly currentKey: Buffer;
+  readonly sessionId: string;
+  readonly nextGeneration: number;
+}): Buffer {
+  if (!Number.isInteger(input.nextGeneration) || input.nextGeneration < 1) {
+    throw new RunnerProblemError({
+      type: 'urn:agentic:problem:invalid-key-generation',
+      title: 'Next key generation must be a positive integer',
+      status: 400,
+      category: 'permanent',
+      code: 'INVALID_KEY_GENERATION',
+      retriable: false,
+    });
+  }
+  if (input.currentKey.length !== 32) {
+    throw new RunnerProblemError({
+      type: 'urn:agentic:problem:invalid-session-key',
+      title: 'Current session key must be a 32-byte AES-256 key',
+      status: 400,
+      category: 'security',
+      code: 'INVALID_SESSION_KEY',
+      retriable: false,
+    });
+  }
+  const salt = createHash('sha256')
+    .update(`agentic-relay-ratchet-v1:${input.sessionId}:gen:${input.nextGeneration}`)
+    .digest();
+  const info = Buffer.from(`aes-256-gcm-ratchet-key-gen-${input.nextGeneration}`, 'utf8');
+  return Buffer.from(hkdfSync('sha256', input.currentKey, salt, info, 32));
+}
+
+/**
+ * Deterministically ratchets an initial session key forward to `targetGeneration`
+ * (generation 0 returns a copy of `initialKey`).
+ */
+export function deriveRelayKeyForGeneration(input: {
+  readonly initialKey: Buffer;
+  readonly sessionId: string;
+  readonly targetGeneration: number;
+}): Buffer {
+  if (!Number.isInteger(input.targetGeneration) || input.targetGeneration < 0) {
+    throw new RunnerProblemError({
+      type: 'urn:agentic:problem:invalid-key-generation',
+      title: 'Target key generation must be a non-negative integer',
+      status: 400,
+      category: 'permanent',
+      code: 'INVALID_KEY_GENERATION',
+      retriable: false,
+    });
+  }
+  let key: Buffer = Buffer.from(input.initialKey);
+  for (let gen = 1; gen <= input.targetGeneration; gen += 1) {
+    const next = ratchetRelaySessionKey({
+      currentKey: key,
+      sessionId: input.sessionId,
+      nextGeneration: gen,
+    });
+    key.fill(0);
+    key = next;
+  }
+  return key;
 }
 
 export function encryptRelayE2eeFrame(
@@ -167,24 +336,202 @@ export function decryptRelayE2eeFrame(aesKey: Buffer, frame: E2eeEncryptedFrame)
   }
 }
 
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'then' in value &&
+    typeof (value as { then?: unknown }).then === 'function'
+  );
+}
+
+interface ValidatedCommandContext {
+  readonly cmd: RemoteRelayCommandEnvelope;
+  readonly validKind: AllowedRemoteCommandKind;
+  readonly session: PairedRelaySession;
+  readonly effectiveNowMs: number;
+  readonly cmdKey: string;
+  readonly nonceKey: string;
+  readonly decryptedPreview: string | undefined;
+  readonly generationUsed: number;
+  readonly dispatchedCmd: DispatchedRelayCommand;
+}
+
+function normalizeParsedEnvelope(data: {
+  readonly sessionId: string;
+  readonly commandId: string;
+  readonly nonce: string;
+  readonly kind: string;
+  readonly taskId?: string | undefined;
+  readonly revision?: number | undefined;
+  readonly actionDigest?: string | undefined;
+  readonly e2eeFrame?: E2eeEncryptedFrame | undefined;
+  readonly expiresAtMs: number;
+}): RemoteRelayCommandEnvelope {
+  return {
+    sessionId: data.sessionId,
+    commandId: data.commandId,
+    nonce: data.nonce,
+    kind: data.kind,
+    ...(data.taskId !== undefined ? { taskId: data.taskId } : {}),
+    ...(data.revision !== undefined ? { revision: data.revision } : {}),
+    ...(data.actionDigest !== undefined ? { actionDigest: data.actionDigest } : {}),
+    ...(data.e2eeFrame !== undefined ? { e2eeFrame: data.e2eeFrame } : {}),
+    expiresAtMs: data.expiresAtMs,
+  };
+}
+
 /**
- * Authorized outbound remote relay controller (`P08-02`, `AC-12`, `SEC-13`).
+ * Authorized outbound remote relay controller (`P08-02`, `AC-12`, `SEC-13`, `API_SPECIFICATION.md`).
  *
  * - Runner initiates outbound TLS connection only (zero public runner port required).
  * - Enforces X25519 + HKDF-SHA256 + AES-256-GCM E2EE with 6-digit SAS verification for
- *   any sensitive remote stream (blocks plaintext/unverified streams with `403 REMOTE_E2EE_REQUIRED`).
+ *   any mutating or sensitive remote command (`403 RELAY_SAS_REQUIRED` / `REMOTE_E2EE_REQUIRED`).
+ * - Rotates AES-256-GCM session keys via HKDF-SHA256 ratchet every `rotateEveryNFrames` E2EE frames
+ *   for forward secrecy, shredding previous key material from memory.
+ * - Uses server-monotonic / injected clock rather than trusting untrusted client wall-clocks.
  * - Blocks unrestricted remote shell commands (`403 UNRESTRICTED_REMOTE_SHELL_FORBIDDEN`).
- * - Enforces nonce/commandId anti-replay, expiry, immediate revocation, and reconnect journal.
+ * - Supports real command dispatch hooks (`onDispatchCommand`) and durable PostgreSQL persistence.
  */
 export class OutboundRemoteRelayController {
   readonly outboundOnly = true as const;
   readonly publicRunnerPortRequired = false as const;
+  readonly rotateEveryNFrames: number;
+
+  private readonly clock: () => number;
+  private readonly hasInjectedClock: boolean;
+  private readonly maxCommandLifetimeMs: number | undefined;
+  private readonly onDispatchCommand: RelayCommandDispatchHook | undefined;
+  private readonly persistence: RemoteRelayPersistenceAdapter | undefined;
 
   private readonly sessions = new Map<string, PairedRelaySession>();
+  private readonly sessionKeys = new Map<string, Buffer>();
   private readonly seenCommandIds = new Set<string>();
   private readonly seenNonces = new Set<string>();
   private readonly journal: RelayJournalEntry[] = [];
   private nextJournalSeq = 0;
+  private highWaterNowMs = Number.NEGATIVE_INFINITY;
+
+  constructor(options: OutboundRemoteRelayControllerOptions = {}) {
+    const rotateEveryNFrames = options.rotateEveryNFrames ?? DEFAULT_ROTATE_EVERY_N_FRAMES;
+    if (!Number.isInteger(rotateEveryNFrames) || rotateEveryNFrames < 1) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:invalid-relay-config',
+        title: 'rotateEveryNFrames must be a positive integer',
+        status: 400,
+        category: 'permanent',
+        code: 'INVALID_RELAY_CONFIG',
+        retriable: false,
+      });
+    }
+    if (
+      options.maxCommandLifetimeMs !== undefined &&
+      (!Number.isFinite(options.maxCommandLifetimeMs) || options.maxCommandLifetimeMs <= 0)
+    ) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:invalid-relay-config',
+        title: 'maxCommandLifetimeMs must be a positive finite number',
+        status: 400,
+        category: 'permanent',
+        code: 'INVALID_RELAY_CONFIG',
+        retriable: false,
+      });
+    }
+    this.rotateEveryNFrames = rotateEveryNFrames;
+    this.hasInjectedClock = options.now !== undefined;
+    this.clock = options.now ?? createMonotonicServerClock();
+    this.maxCommandLifetimeMs = options.maxCommandLifetimeMs;
+    this.onDispatchCommand = options.onDispatchCommand;
+    this.persistence = options.persistence;
+  }
+
+  private getServerNowMs(): number {
+    const raw = this.clock();
+    if (!Number.isFinite(raw)) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:relay-invalid-clock',
+        title: 'Server clock returned a non-finite timestamp',
+        status: 500,
+        category: 'transient',
+        code: 'RELAY_INVALID_CLOCK',
+        retriable: true,
+      });
+    }
+    if (raw > this.highWaterNowMs) {
+      this.highWaterNowMs = raw;
+    }
+    return this.highWaterNowMs;
+  }
+
+  private resolveEffectiveNowMs(explicitNowMs?: number): number {
+    if (explicitNowMs !== undefined) {
+      if (!Number.isFinite(explicitNowMs)) {
+        throw new RunnerProblemError({
+          type: 'urn:agentic:problem:relay-invalid-clock',
+          title: 'Explicit evaluation timestamp must be finite',
+          status: 400,
+          category: 'permanent',
+          code: 'RELAY_INVALID_CLOCK',
+          retriable: false,
+        });
+      }
+      return Math.max(explicitNowMs, this.highWaterNowMs);
+    }
+    return this.getServerNowMs();
+  }
+
+  private toPersistedSessionRecord(session: PairedRelaySession): PersistedRelaySessionRecord {
+    const internalKey = this.sessionKeys.get(session.sessionId);
+    return {
+      sessionId: session.sessionId,
+      deviceId: session.deviceId,
+      ownerUserId: session.ownerUserId,
+      sasCode: session.sasCode,
+      sasVerified: session.sasVerified,
+      revoked: session.revoked,
+      expiresAtMs: session.expiresAtMs,
+      keyGeneration: session.keyGeneration,
+      e2eeFrameCount: session.e2eeFrameCount,
+      framesSinceLastRotation: session.framesSinceLastRotation,
+      sharedAesKey: internalKey ? Buffer.from(internalKey) : Buffer.alloc(0),
+    };
+  }
+
+  private rotateSessionKeyInternal(session: PairedRelaySession): number {
+    const currentInternalKey = this.sessionKeys.get(session.sessionId);
+    if (currentInternalKey?.length !== 32) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:relay-missing-session-key',
+        title: 'Active session key is unavailable for forward-secrecy rotation',
+        status: 500,
+        category: 'security',
+        code: 'RELAY_MISSING_SESSION_KEY',
+        retriable: false,
+      });
+    }
+    const nextGeneration = session.keyGeneration + 1;
+    const nextKey = ratchetRelaySessionKey({
+      currentKey: currentInternalKey,
+      sessionId: session.sessionId,
+      nextGeneration,
+    });
+    currentInternalKey.fill(0);
+    this.sessionKeys.set(session.sessionId, nextKey);
+    session.sharedAesKey = Buffer.from(nextKey);
+    session.keyGeneration = nextGeneration;
+    session.framesSinceLastRotation = 0;
+    return nextGeneration;
+  }
+
+  private advanceFrameAndMaybeRotate(session: PairedRelaySession): boolean {
+    session.e2eeFrameCount += 1;
+    session.framesSinceLastRotation += 1;
+    if (session.framesSinceLastRotation >= this.rotateEveryNFrames) {
+      this.rotateSessionKeyInternal(session);
+      return true;
+    }
+    return false;
+  }
 
   assertRelayEndpointSecure(relayUrl: string): void {
     let parsed: URL;
@@ -203,6 +550,17 @@ export class OutboundRemoteRelayController {
     const host = parsed.hostname.toLowerCase();
     const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
     const isTls = parsed.protocol === 'wss:' || parsed.protocol === 'https:';
+    const isAllowedScheme = isTls || parsed.protocol === 'ws:' || parsed.protocol === 'http:';
+    if (!isAllowedScheme) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:invalid-relay-url',
+        title: 'Remote relay URL must use https://, wss://, or loopback http:// / ws://',
+        status: 400,
+        category: 'security',
+        code: 'INVALID_RELAY_URL',
+        retriable: false,
+      });
+    }
     if (!isTls && !isLoopback) {
       throw new RunnerProblemError({
         type: 'urn:agentic:problem:relay-tls-required',
@@ -213,6 +571,10 @@ export class OutboundRemoteRelayController {
         retriable: false,
       });
     }
+  }
+
+  getSession(sessionId: string): Readonly<PairedRelaySession> | undefined {
+    return this.sessions.get(sessionId);
   }
 
   createPairedSession(input: {
@@ -230,6 +592,7 @@ export class OutboundRemoteRelayController {
       remotePublicKey: input.remoteClientPublicKey,
       sessionId,
     });
+    const nowMs = this.getServerNowMs();
 
     const session: PairedRelaySession = {
       sessionId,
@@ -239,12 +602,31 @@ export class OutboundRemoteRelayController {
       publicRunnerPortRequired: false,
       tlsRequired: true,
       sasCode,
-      expiresAtMs: Date.now() + Math.max(10_000, input.ttlMs ?? 3_600_000),
+      expiresAtMs: nowMs + Math.max(10_000, input.ttlMs ?? 3_600_000),
       sasVerified: false,
       revoked: false,
-      sharedAesKey: aesKey,
+      sharedAesKey: Buffer.from(aesKey),
+      keyGeneration: 0,
+      e2eeFrameCount: 0,
+      framesSinceLastRotation: 0,
     };
     this.sessions.set(sessionId, session);
+    this.sessionKeys.set(sessionId, Buffer.from(aesKey));
+    return session;
+  }
+
+  async createPairedSessionAsync(input: {
+    readonly relayUrl: string;
+    readonly deviceId: string;
+    readonly ownerUserId: string;
+    readonly runnerKeyPair: X25519KeyPair;
+    readonly remoteClientPublicKey: KeyObject;
+    readonly ttlMs?: number;
+  }): Promise<PairedRelaySession> {
+    const session = this.createPairedSession(input);
+    if (this.persistence) {
+      await this.persistence.saveSession(this.toPersistedSessionRecord(session));
+    }
     return session;
   }
 
@@ -269,18 +651,101 @@ export class OutboundRemoteRelayController {
     return true;
   }
 
+  async confirmSasPairingAsync(sessionId: string, providedSasCode: string): Promise<boolean> {
+    const verified = this.confirmSasPairing(sessionId, providedSasCode);
+    const session = this.sessions.get(sessionId);
+    if (verified && session && this.persistence) {
+      await this.persistence.updateSessionState(this.toPersistedSessionRecord(session));
+    }
+    return verified;
+  }
+
   revokeSession(sessionId: string): void {
     const session = this.sessions.get(sessionId);
     if (session) {
       session.revoked = true;
       session.sasVerified = false;
+      const internalKey = this.sessionKeys.get(sessionId);
+      if (internalKey) {
+        internalKey.fill(0);
+        this.sessionKeys.delete(sessionId);
+      }
+      session.sharedAesKey = Buffer.alloc(0);
+    }
+  }
+
+  async revokeSessionAsync(sessionId: string): Promise<void> {
+    this.revokeSession(sessionId);
+    const session = this.sessions.get(sessionId);
+    if (session && this.persistence) {
+      await this.persistence.updateSessionState(this.toPersistedSessionRecord(session));
     }
   }
 
   /**
-   * Executes a scoped remote command received via the outbound relay (`AC-12` & `SEC-13`).
+   * Explicitly ratchets a paired session's AES-256-GCM key to the next generation.
    */
-  handleIncomingCommand(rawCmd: RemoteRelayCommandEnvelope, nowMs = Date.now()): RelayJournalEntry {
+  rotateSessionKey(sessionId: string): number {
+    const session = this.sessions.get(sessionId);
+    if (!session || session.revoked) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:relay-revoked',
+        title: 'Cannot rotate key for unknown or revoked relay session',
+        status: 403,
+        category: 'security',
+        code: 'RELAY_DEVICE_REVOKED',
+        retriable: false,
+      });
+    }
+    return this.rotateSessionKeyInternal(session);
+  }
+
+  /**
+   * Hydrates persisted paired sessions (and active key generation / revocation state) from
+   * durable PostgreSQL storage after a runner restart.
+   */
+  async hydrateFromPersistence(): Promise<number> {
+    if (!this.persistence) {
+      return 0;
+    }
+    if (!this.hasInjectedClock && this.persistence.getServerTimeMs) {
+      const dbNowMs = await this.persistence.getServerTimeMs();
+      if (Number.isFinite(dbNowMs) && dbNowMs > this.highWaterNowMs) {
+        this.highWaterNowMs = dbNowMs;
+      }
+    }
+    const records = await this.persistence.loadAllSessions();
+    for (const record of records) {
+      const session: PairedRelaySession = {
+        sessionId: record.sessionId,
+        deviceId: record.deviceId,
+        ownerUserId: record.ownerUserId,
+        outboundOnly: true,
+        publicRunnerPortRequired: false,
+        tlsRequired: true,
+        sasCode: record.sasCode,
+        expiresAtMs: record.expiresAtMs,
+        sasVerified: record.sasVerified,
+        revoked: record.revoked,
+        sharedAesKey: record.revoked ? Buffer.alloc(0) : Buffer.from(record.sharedAesKey),
+        keyGeneration: record.keyGeneration,
+        e2eeFrameCount: record.e2eeFrameCount,
+        framesSinceLastRotation: record.framesSinceLastRotation,
+      };
+      this.sessions.set(record.sessionId, session);
+      if (record.revoked) {
+        this.sessionKeys.delete(record.sessionId);
+      } else {
+        this.sessionKeys.set(record.sessionId, Buffer.from(record.sharedAesKey));
+      }
+    }
+    return records.length;
+  }
+
+  private validateAndDecryptCommand(
+    rawCmd: RemoteRelayCommandEnvelope,
+    nowMs?: number,
+  ): ValidatedCommandContext {
     const parsedCmd = RemoteRelayCommandEnvelopeSchema.safeParse(rawCmd);
     if (!parsedCmd.success) {
       throw new RunnerProblemError({
@@ -292,7 +757,7 @@ export class OutboundRemoteRelayController {
         retriable: false,
       });
     }
-    const cmd = parsedCmd.data;
+    const cmd = normalizeParsedEnvelope(parsedCmd.data);
 
     const session = this.sessions.get(cmd.sessionId);
     if (!session || session.revoked) {
@@ -306,13 +771,28 @@ export class OutboundRemoteRelayController {
       });
     }
 
-    if (nowMs > session.expiresAtMs || nowMs > cmd.expiresAtMs) {
+    const effectiveNowMs = this.resolveEffectiveNowMs(nowMs);
+    if (effectiveNowMs > session.expiresAtMs || effectiveNowMs > cmd.expiresAtMs) {
       throw new RunnerProblemError({
         type: 'urn:agentic:problem:relay-expired',
         title: 'Remote relay session or command has expired',
         status: 401,
         category: 'security',
         code: 'RELAY_COMMAND_EXPIRED',
+        retriable: false,
+      });
+    }
+
+    if (
+      this.maxCommandLifetimeMs !== undefined &&
+      cmd.expiresAtMs - effectiveNowMs > this.maxCommandLifetimeMs
+    ) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:relay-command-ttl-exceeded',
+        title: 'Remote relay command expiration exceeds allowed server TTL horizon',
+        status: 400,
+        category: 'security',
+        code: 'RELAY_COMMAND_TTL_EXCEEDED',
         retriable: false,
       });
     }
@@ -358,6 +838,7 @@ export class OutboundRemoteRelayController {
       });
     }
 
+    const generationUsed = session.keyGeneration;
     if (validKind === 'sensitive_stream_e2ee') {
       if (!session.sasVerified || !cmd.e2eeFrame) {
         throw new RunnerProblemError({
@@ -369,20 +850,170 @@ export class OutboundRemoteRelayController {
           retriable: false,
         });
       }
-      decryptedPreview = decryptRelayE2eeFrame(session.sharedAesKey, cmd.e2eeFrame);
+      const activeKey = this.sessionKeys.get(session.sessionId);
+      if (activeKey?.length !== 32) {
+        throw new RunnerProblemError({
+          type: 'urn:agentic:problem:relay-e2ee-decrypt-failed',
+          title: 'Active E2EE session key is unavailable',
+          status: 403,
+          category: 'security',
+          code: 'RELAY_E2EE_DECRYPT_FAILED',
+          retriable: false,
+        });
+      }
+      decryptedPreview = decryptRelayE2eeFrame(activeKey, cmd.e2eeFrame);
     }
 
-    this.seenCommandIds.add(cmdKey);
-    this.seenNonces.add(nonceKey);
+    const dispatchedCmd: DispatchedRelayCommand = {
+      sessionId: cmd.sessionId,
+      commandId: cmd.commandId,
+      nonce: cmd.nonce,
+      kind: validKind,
+      ...(cmd.taskId !== undefined ? { taskId: cmd.taskId } : {}),
+      ...(cmd.revision !== undefined ? { revision: cmd.revision } : {}),
+      ...(cmd.actionDigest !== undefined ? { actionDigest: cmd.actionDigest } : {}),
+      ...(decryptedPreview !== undefined ? { decryptedPayload: decryptedPreview } : {}),
+      expiresAtMs: cmd.expiresAtMs,
+      keyGeneration: generationUsed,
+    };
+
+    return {
+      cmd,
+      validKind,
+      session,
+      effectiveNowMs,
+      cmdKey,
+      nonceKey,
+      decryptedPreview,
+      generationUsed,
+      dispatchedCmd,
+    };
+  }
+
+  /**
+   * Executes a scoped remote command received via the outbound relay (`AC-12` & `SEC-13`).
+   * Preserves synchronous behavior for in-memory usage and synchronous dispatch hooks.
+   */
+  handleIncomingCommand(rawCmd: RemoteRelayCommandEnvelope, nowMs?: number): RelayJournalEntry {
+    const ctx = this.validateAndDecryptCommand(rawCmd, nowMs);
+
+    let dispatchResult: Record<string, unknown> | undefined;
+    if (this.onDispatchCommand) {
+      const maybeResult = this.onDispatchCommand(ctx.dispatchedCmd, ctx.session);
+      if (isPromiseLike(maybeResult)) {
+        throw new RunnerProblemError({
+          type: 'urn:agentic:problem:relay-async-handler-required',
+          title: 'Async onDispatchCommand requires calling handleIncomingCommandAsync',
+          status: 500,
+          category: 'permanent',
+          code: 'RELAY_ASYNC_HANDLER_REQUIRED',
+          retriable: false,
+        });
+      }
+      dispatchResult = maybeResult;
+    }
+
+    this.seenCommandIds.add(ctx.cmdKey);
+    this.seenNonces.add(ctx.nonceKey);
+    const keyRotated =
+      ctx.validKind === 'sensitive_stream_e2ee'
+        ? this.advanceFrameAndMaybeRotate(ctx.session)
+        : false;
+
     this.nextJournalSeq += 1;
     const entry: RelayJournalEntry = {
       journalSeq: this.nextJournalSeq,
-      sessionId: cmd.sessionId,
-      commandId: cmd.commandId,
-      kind: validKind,
+      sessionId: ctx.cmd.sessionId,
+      commandId: ctx.cmd.commandId,
+      kind: ctx.validKind,
       status: 'executed',
-      ...(decryptedPreview !== undefined ? { decryptedPreview } : {}),
-      recordedAt: new Date().toISOString(),
+      ...(ctx.decryptedPreview !== undefined ? { decryptedPreview: ctx.decryptedPreview } : {}),
+      keyGeneration: ctx.generationUsed,
+      ...(keyRotated ? { keyRotated: true } : {}),
+      ...(dispatchResult !== undefined ? { dispatchResult } : {}),
+      recordedAt: new Date(ctx.effectiveNowMs).toISOString(),
+    };
+    this.journal.push(entry);
+    return entry;
+  }
+
+  /**
+   * Executes a scoped remote command with durable PostgreSQL anti-replay, async command dispatch,
+   * and persisted HKDF-SHA256 forward-secrecy key rotation.
+   */
+  async handleIncomingCommandAsync(
+    rawCmd: RemoteRelayCommandEnvelope,
+    nowMs?: number,
+  ): Promise<RelayJournalEntry> {
+    const ctx = this.validateAndDecryptCommand(rawCmd, nowMs);
+
+    if (this.persistence) {
+      const claim = await this.persistence.claimAntiReplay({
+        sessionId: ctx.cmd.sessionId,
+        commandId: ctx.cmd.commandId,
+        nonce: ctx.cmd.nonce,
+      });
+      if (!claim.accepted) {
+        throw new RunnerProblemError({
+          type: 'urn:agentic:problem:relay-replay',
+          title: `Replayed remote command '${ctx.cmd.commandId}' or nonce rejected`,
+          status: 409,
+          category: 'security',
+          code: 'RELAY_REPLAY_DETECTED',
+          retriable: false,
+        });
+      }
+    }
+
+    this.seenCommandIds.add(ctx.cmdKey);
+    this.seenNonces.add(ctx.nonceKey);
+
+    let dispatchResult: Record<string, unknown> | undefined;
+    if (this.onDispatchCommand) {
+      dispatchResult = await this.onDispatchCommand(ctx.dispatchedCmd, ctx.session);
+    }
+
+    const keyRotated =
+      ctx.validKind === 'sensitive_stream_e2ee'
+        ? this.advanceFrameAndMaybeRotate(ctx.session)
+        : false;
+
+    const recordedAt = new Date(ctx.effectiveNowMs).toISOString();
+    let journalSeq: number;
+    if (this.persistence) {
+      const persisted = await this.persistence.recordJournalAndSessionUpdate({
+        session: this.toPersistedSessionRecord(ctx.session),
+        entry: {
+          sessionId: ctx.cmd.sessionId,
+          commandId: ctx.cmd.commandId,
+          kind: ctx.validKind,
+          status: 'executed',
+          keyGeneration: ctx.generationUsed,
+          ...(keyRotated ? { keyRotated: true } : {}),
+          ...(dispatchResult !== undefined ? { dispatchResult } : {}),
+          recordedAt,
+        },
+      });
+      journalSeq = persisted.journalSeq;
+      if (journalSeq > this.nextJournalSeq) {
+        this.nextJournalSeq = journalSeq;
+      }
+    } else {
+      this.nextJournalSeq += 1;
+      journalSeq = this.nextJournalSeq;
+    }
+
+    const entry: RelayJournalEntry = {
+      journalSeq,
+      sessionId: ctx.cmd.sessionId,
+      commandId: ctx.cmd.commandId,
+      kind: ctx.validKind,
+      status: 'executed',
+      ...(ctx.decryptedPreview !== undefined ? { decryptedPreview: ctx.decryptedPreview } : {}),
+      keyGeneration: ctx.generationUsed,
+      ...(keyRotated ? { keyRotated: true } : {}),
+      ...(dispatchResult !== undefined ? { dispatchResult } : {}),
+      recordedAt,
     };
     this.journal.push(entry);
     return entry;
@@ -401,6 +1032,27 @@ export class OutboundRemoteRelayController {
       });
     }
     return this.journal.filter((e) => e.sessionId === sessionId && e.journalSeq > afterSeq);
+  }
+
+  async listJournalSinceAsync(
+    sessionId: string,
+    afterSeq = 0,
+  ): Promise<readonly RelayJournalEntry[]> {
+    const session = this.sessions.get(sessionId);
+    if (!session || session.revoked) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:relay-revoked',
+        title: 'Cannot read reconnect journal for revoked session',
+        status: 403,
+        category: 'security',
+        code: 'RELAY_DEVICE_REVOKED',
+        retriable: false,
+      });
+    }
+    if (this.persistence) {
+      return this.persistence.listJournalSince(sessionId, afterSeq);
+    }
+    return this.listJournalSince(sessionId, afterSeq);
   }
 }
 
