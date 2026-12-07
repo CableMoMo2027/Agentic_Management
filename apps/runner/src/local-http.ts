@@ -1,5 +1,6 @@
 ﻿import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { PtyAckRequestSchema } from '@agentic-management/config';
 import {
   CreateTaskRequestSchema,
   IdempotencyKeySchema,
@@ -575,6 +576,40 @@ export async function startLocalRunnerServer(
           sendJson(res, 200, ptyManager.cancelSession(sessionId.data, actor.principalId));
           return;
         }
+      }
+
+      // POST /v1/pty/:sessionId/ack (and /v1/runner/pty/:sessionId/ack alias) — credit-based flow control
+      const ptyAckMatch = /^\/v1\/(?:runner\/)?pty\/([^/]+)\/ack$/.exec(pathname);
+      if (ptyAckMatch?.[1] && method === 'POST') {
+        const sessionId = UuidSchema.safeParse(ptyAckMatch[1]);
+        if (!sessionId.success) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:validation-error',
+            title: 'Invalid PTY sessionId',
+            status: 400,
+            category: 'permanent',
+            code: 'INVALID_SESSION_ID',
+            retriable: false,
+          });
+        }
+        const parsedBody = PtyAckRequestSchema.safeParse(await readJsonBody(req));
+        if (!parsedBody.success) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:validation-error',
+            title: 'PTY ack requires positive integer bytesConsumed',
+            status: 400,
+            category: 'permanent',
+            code: 'INVALID_PTY_ACK',
+            retriable: false,
+          });
+        }
+        const ackResult = ptyManager.ackPtyOutput(
+          sessionId.data,
+          actor,
+          parsedBody.data.bytesConsumed,
+        );
+        sendJson(res, 200, ackResult);
+        return;
       }
 
       // GET /v1/runner/projects/:projectId/tasks/:taskId/report

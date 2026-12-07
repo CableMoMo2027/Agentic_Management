@@ -40,6 +40,21 @@ export interface LocalPtyOutput {
   readonly exitCode: number | null;
   readonly output: string;
   readonly truncated: boolean;
+  readonly unackedBytes?: number;
+  readonly paused?: boolean;
+}
+
+export interface LocalPtyAckResult {
+  readonly sessionId: string;
+  readonly state: 'open' | 'closed' | 'offline';
+  readonly bytesConsumed: number;
+  readonly unackedBytes: number;
+  readonly totalBytesAcked: number;
+  readonly paused: boolean;
+  readonly resumed: boolean;
+  readonly highWaterBytes: number;
+  readonly lowWaterBytes: number;
+  readonly spilledBytes: number;
 }
 
 export interface LocalTaskQualityReport {
@@ -199,6 +214,14 @@ export function createLocalEditorClient(options: LocalEditorClientOptions) {
     async readPtyOutput(sessionId: string): Promise<LocalPtyOutput> {
       return requestJson<LocalPtyOutput>(`/v1/runner/pty/${encodeURIComponent(sessionId)}/output`, {
         method: 'GET',
+      });
+    },
+
+    async ackPtyOutput(sessionId: string, bytesConsumed: number): Promise<LocalPtyAckResult> {
+      return requestJson<LocalPtyAckResult>(`/v1/pty/${encodeURIComponent(sessionId)}/ack`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ bytesConsumed }),
       });
     },
 

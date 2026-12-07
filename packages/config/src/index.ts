@@ -28,6 +28,25 @@ export {
   verifyApprovedLicenses,
 } from './deployment-modes.js';
 
+export {
+  type ComputeWorktreeDigestOptions,
+  computeWorktreeDigest,
+  normalizeSourceDigest,
+  PTY_ACK_MAX_BYTES,
+  type PtyAckRequest,
+  PtyAckRequestSchema,
+  type ReconcileWorktreesOptions,
+  ReconcileWorktreesOptionsSchema,
+  type RestoredTaskRecord,
+  RestoredTaskRecordSchema,
+  reconcileRestoredWorktrees,
+  SourceDigestSchema,
+  type TaskReconciliationOutcome,
+  type TaskReconciliationStatus,
+  type WorktreeDirResolver,
+  type WorktreeReconciliationReport,
+} from './recovery-reconciler.js';
+
 export function parseServerEnv(raw: Record<string, string | undefined>): ServerEnv {
   return ServerEnvSchema.parse(raw);
 }

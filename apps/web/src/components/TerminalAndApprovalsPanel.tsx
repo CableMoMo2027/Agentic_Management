@@ -32,7 +32,7 @@ export function TerminalAndApprovalsPanel({
   const [statusError, setStatusError] = useState<string | null>(null);
   const termContainerRef = useRef<HTMLElement | null>(null);
   const termInstanceRef = useRef<{
-    write: (data: string) => void;
+    write: (data: string, callback?: () => void) => void;
     writeln: (data: string) => void;
     dispose: () => void;
   } | null>(null);
@@ -51,21 +51,45 @@ export function TerminalAndApprovalsPanel({
   );
 
   const appendPtyOutputDelta = useCallback(
-    (fullOutput: string, targetTerm?: { write: (data: string) => void } | null) => {
+    (
+      fullOutput: string,
+      targetTerm?: { write: (data: string, callback?: () => void) => void } | null,
+      sessionIdOverride?: string,
+    ) => {
       setOutput(fullOutput);
-      const delta = fullOutput.slice(lastWrittenLenRef.current);
-      if (delta) {
-        (targetTerm ?? termInstanceRef.current)?.write(delta);
-        lastWrittenLenRef.current = fullOutput.length;
+      const startOffset =
+        fullOutput.length < lastWrittenLenRef.current ? 0 : lastWrittenLenRef.current;
+      const delta = fullOutput.slice(startOffset);
+      if (!delta) return;
+
+      lastWrittenLenRef.current = fullOutput.length;
+      const bytesConsumed = new TextEncoder().encode(delta).byteLength;
+      const activeSessionId = sessionIdOverride ?? sessionRef.current?.sessionId;
+      const sendAck = () => {
+        if (!activeSessionId || bytesConsumed <= 0) return;
+        void client.ackPtyOutput(activeSessionId, bytesConsumed).catch((err: unknown) => {
+          setStatusError(
+            err instanceof LocalEditorProblemError
+              ? `${err.problem.code}: ${err.problem.title}`
+              : 'Failed to acknowledge PTY output',
+          );
+        });
+      };
+
+      const term = targetTerm ?? termInstanceRef.current;
+      if (term) {
+        term.write(delta, sendAck);
+      } else {
+        sendAck();
       }
     },
-    [],
+    [client],
   );
 
   useEffect(() => {
     let active = true;
     let term: {
-      write: (data: string) => void;
+      write: (data: string, callback?: () => void) => void;
       writeln: (data: string) => void;
       dispose: () => void;
     } | null = null;
@@ -90,7 +114,7 @@ export function TerminalAndApprovalsPanel({
             void client
               .writePtyInput(activeSession.sessionId, data)
               .then(() => client.readPtyOutput(activeSession.sessionId))
-              .then((snap) => appendPtyOutputDelta(snap.output, instance))
+              .then((snap) => appendPtyOutputDelta(snap.output, instance, activeSession.sessionId))
               .catch((err: unknown) => {
                 setStatusError(
                   err instanceof LocalEditorProblemError
@@ -138,7 +162,7 @@ export function TerminalAndApprovalsPanel({
       await client.writePtyInput(session.sessionId, `${cmdInput}\r`);
       setCmdInput('');
       const snap = await client.readPtyOutput(session.sessionId);
-      appendPtyOutputDelta(snap.output);
+      appendPtyOutputDelta(snap.output, undefined, session.sessionId);
     } catch (err) {
       setStatusError(
         err instanceof LocalEditorProblemError

@@ -1,0 +1,73 @@
+# Agentic Management — Independent Local Runner systemd Unit Template
+#
+# Reference: docs/development/DEPLOYMENT.md (Local & Hybrid modes)
+# - Runs independently of browser lifecycle (closing the browser does NOT stop the runner).
+# - Strictly binds loopback only (127.0.0.1); never exposes an inbound WAN/LAN port.
+# - Bounded memory/CPU for 16 GB reference hosts.
+# - Zero plaintext secrets in this unit file: supply LOCAL_PG_URL or LOCAL_POSTGRES_PASSWORD
+#   exclusively via an owner-only (chmod 0600) EnvironmentFile.
+#
+# User-service installation (recommended for desktop workstations):
+#   mkdir -p ~/.config/agentic-management ~/.config/systemd/user
+#   install -m 0600 /dev/null ~/.config/agentic-management/runner.env
+#   # Edit ~/.config/agentic-management/runner.env to set LOCAL_PG_URL (or LOCAL_POSTGRES_PASSWORD)
+#   # and AGENTIC_INSTALL_DIR, then copy and enable this unit:
+#   cp infra/service/agentic-local-runner.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now agentic-local-runner.service
+#
+# System-service installation (optional):
+#   Place unit in /etc/systemd/system/agentic-local-runner.service, set User=/Group= to a
+#   dedicated non-root account, switch EnvironmentFile to /etc/agentic-management/runner.env
+#   (chown root:<group>, chmod 0640), enable PrivateTmp=true & ProtectSystem=strict, and use
+#   WantedBy=multi-user.target.
+
+[Unit]
+Description=Agentic Management Local Runner (Loopback-Only Background Service)
+Documentation=file:///usr/share/doc/agentic-management/DEPLOYMENT.md
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=%h/agentic-management
+Environment=NODE_ENV=production
+Environment=DEPLOYMENT_MODE=local
+Environment=LOCAL_RUNNER_HOST=127.0.0.1
+Environment=LOCAL_RUNNER_PORT=4100
+Environment=OFFICE_PORT=4200
+Environment=NODE_OPTIONS=--max-old-space-size=1536
+EnvironmentFile=%h/.config/agentic-management/runner.env
+ExecStart=/usr/bin/env node ./scripts/dev-launcher.mjs --runner-only
+
+# Bounded restart policy & graceful shutdown
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+KillMode=mixed
+KillSignal=SIGTERM
+
+# Resource bounds (16 GB host idle RAM & CPU budget)
+MemoryHigh=1536M
+MemoryMax=2G
+CPUQuota=200%
+TasksMax=256
+
+# Process isolation & file-permission hardening (compatible with user & system units)
+NoNewPrivileges=true
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=agentic-local-runner
+
+# Additional hardening when deployed as a system unit under /etc/systemd/system/:
+# PrivateTmp=true
+# ProtectSystem=strict
+# ProtectHome=read-only
+# ReadWritePaths=/var/lib/agentic-management
+# RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

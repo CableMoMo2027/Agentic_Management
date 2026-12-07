@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { PtyAckRequestSchema } from '@agentic-management/config';
 import {
   and,
   approvals,
@@ -18,6 +19,9 @@ export type PtyInteractiveGrant = 'read_only' | 'write';
 export type PtyTransportMode = 'local_direct' | 'remote_relay';
 export type PtySessionState = 'open' | 'closed' | 'offline';
 
+export const PTY_HIGH_WATER_BYTES = 64 * 1024;
+export const PTY_LOW_WATER_BYTES = 16 * 1024;
+
 export interface OpenScopedPtyOptions {
   readonly taskId: string;
   readonly worktreeRoot: string;
@@ -27,6 +31,8 @@ export interface OpenScopedPtyOptions {
   readonly e2eeVerified?: boolean;
   readonly cols?: number;
   readonly rows?: number;
+  readonly highWaterBytes?: number;
+  readonly lowWaterBytes?: number;
 }
 
 export interface ScopedPtySessionInfo {
@@ -43,6 +49,21 @@ export interface ScopedPtyOutputSnapshot {
   readonly exitCode: number | null;
   readonly output: string;
   readonly truncated: boolean;
+  readonly unackedBytes: number;
+  readonly paused: boolean;
+}
+
+export interface ScopedPtyAckResult {
+  readonly sessionId: string;
+  readonly state: PtySessionState;
+  readonly bytesConsumed: number;
+  readonly unackedBytes: number;
+  readonly totalBytesAcked: number;
+  readonly paused: boolean;
+  readonly resumed: boolean;
+  readonly highWaterBytes: number;
+  readonly lowWaterBytes: number;
+  readonly spilledBytes: number;
 }
 
 export interface TaskQualityReport {
@@ -82,9 +103,16 @@ interface ActivePtyRecord {
   readonly principalId: string;
   readonly interactiveGrant: PtyInteractiveGrant;
   readonly proc: pty.IPty;
+  readonly highWaterBytes: number;
+  readonly lowWaterBytes: number;
   state: PtySessionState;
   exitCode: number | null;
   rawBuffer: string;
+  unackedBytes: number;
+  totalBytesProduced: number;
+  totalBytesAcked: number;
+  paused: boolean;
+  spilledBytes: number;
 }
 
 const MAX_BUFFER_CHARS = 64 * 1024;
@@ -126,6 +154,24 @@ export class ScopedPtySessionManager {
       });
     }
 
+    const highWaterBytes = options.highWaterBytes ?? PTY_HIGH_WATER_BYTES;
+    const lowWaterBytes = options.lowWaterBytes ?? PTY_LOW_WATER_BYTES;
+    if (
+      !Number.isInteger(highWaterBytes) ||
+      !Number.isInteger(lowWaterBytes) ||
+      lowWaterBytes < 0 ||
+      highWaterBytes <= lowWaterBytes
+    ) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:validation-error',
+        title: 'Invalid PTY backpressure watermark configuration',
+        status: 400,
+        category: 'permanent',
+        code: 'INVALID_PTY_WATERMARKS',
+        retriable: false,
+      });
+    }
+
     const scopedCwd = resolveScopedPath(options.worktreeRoot, '.');
     const shell = process.platform === 'win32' ? 'cmd.exe' : '/bin/sh';
     const proc = pty.spawn(shell, [], {
@@ -143,21 +189,48 @@ export class ScopedPtySessionManager {
       principalId: options.principalId,
       interactiveGrant: options.interactiveGrant,
       proc,
+      highWaterBytes,
+      lowWaterBytes,
       state: 'open',
       exitCode: null,
       rawBuffer: '',
+      unackedBytes: 0,
+      totalBytesProduced: 0,
+      totalBytesAcked: 0,
+      paused: false,
+      spilledBytes: 0,
     };
 
     proc.onData((chunk) => {
+      const chunkBytes = Buffer.byteLength(chunk, 'utf8');
+      record.totalBytesProduced += chunkBytes;
+      record.unackedBytes += chunkBytes;
       record.rawBuffer += chunk;
       if (record.rawBuffer.length > MAX_BUFFER_CHARS) {
-        record.rawBuffer = record.rawBuffer.slice(record.rawBuffer.length - MAX_BUFFER_CHARS);
+        const overflow = record.rawBuffer.length - MAX_BUFFER_CHARS;
+        if (record.paused) {
+          record.spilledBytes += overflow;
+        }
+        record.rawBuffer = record.rawBuffer.slice(overflow);
+      }
+      if (
+        !record.paused &&
+        record.state === 'open' &&
+        record.unackedBytes >= record.highWaterBytes
+      ) {
+        record.paused = true;
+        try {
+          record.proc.pause();
+        } catch {
+          // PTY may have closed concurrently; backpressure state remains tracked
+        }
       }
     });
 
     proc.onExit((ev) => {
       record.state = 'closed';
       record.exitCode = ev.exitCode;
+      record.paused = false;
     });
 
     this.sessions.set(sessionId, record);
@@ -204,7 +277,64 @@ export class ScopedPtySessionManager {
       state: record.state,
       exitCode: record.exitCode,
       output: sanitized.text,
-      truncated: sanitized.truncated,
+      truncated: sanitized.truncated || record.spilledBytes > 0,
+      unackedBytes: record.unackedBytes,
+      paused: record.paused,
+    };
+  }
+
+  /**
+   * Credit-based PTY flow control acknowledgement (`API_SPECIFICATION.md:22`):
+   * - Validates `bytesConsumed > 0` via Zod (`PtyAckRequestSchema`).
+   * - Decrements the unacknowledged byte window (clamped at 0).
+   * - Calls `pty.resume()` when a paused open session drains to or below `lowWaterBytes`.
+   */
+  ackPtyOutput(
+    sessionId: string,
+    actor: string | Pick<DbActorContext, 'principalId'>,
+    bytesConsumed: number,
+  ): ScopedPtyAckResult {
+    const parsed = PtyAckRequestSchema.safeParse({ bytesConsumed });
+    if (!parsed.success) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:validation-error',
+        title: 'PTY ack requires positive integer bytesConsumed',
+        status: 400,
+        category: 'permanent',
+        code: 'INVALID_PTY_ACK',
+        retriable: false,
+      });
+    }
+
+    const principalId = typeof actor === 'string' ? actor : actor.principalId;
+    const record = this.getOwnedRecord(sessionId, principalId);
+    const consumed = parsed.data.bytesConsumed;
+
+    record.unackedBytes = Math.max(0, record.unackedBytes - consumed);
+    record.totalBytesAcked += consumed;
+
+    let resumed = false;
+    if (record.paused && record.state === 'open' && record.unackedBytes <= record.lowWaterBytes) {
+      record.paused = false;
+      resumed = true;
+      try {
+        record.proc.resume();
+      } catch {
+        // PTY may have exited concurrently; resume attempt is best-effort on closed handle
+      }
+    }
+
+    return {
+      sessionId: record.sessionId,
+      state: record.state,
+      bytesConsumed: consumed,
+      unackedBytes: record.unackedBytes,
+      totalBytesAcked: record.totalBytesAcked,
+      paused: record.paused,
+      resumed,
+      highWaterBytes: record.highWaterBytes,
+      lowWaterBytes: record.lowWaterBytes,
+      spilledBytes: record.spilledBytes,
     };
   }
 
