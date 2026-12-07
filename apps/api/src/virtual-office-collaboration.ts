@@ -343,11 +343,16 @@ export function attachOfficeCollaborationHandlers(options: {
     socket.on(
       'office:set_presence',
       (
-        payload: { readonly presence: OfficePresenceState },
+        payload: { readonly presence?: unknown },
         ack?: (res: { readonly ok: boolean; readonly presence?: OfficePresenceState }) => void,
       ) => {
+        const raw = payload?.presence;
+        if (raw !== 'online' && raw !== 'away' && raw !== 'dnd' && raw !== 'offline') {
+          if (ack) ack({ ok: false });
+          return;
+        }
         try {
-          const updated = authority.setMemberPresence(officeId, userId, payload.presence);
+          const updated = authority.setMemberPresence(officeId, userId, raw);
           if (ack) ack({ ok: true, presence: updated.presence });
           io.to(officeId).emit('office:presence_updated', {
             officeId,

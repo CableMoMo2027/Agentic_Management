@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 IN_PROGRESS (`P07-01..02` DONE — 27/36 tasks DONE)** (Socket.IO multiplayer, room/DM chat, live revocation & DND independently Tech Lead `APPROVED`; next: `P07-03` Spatial voice & screen sharing via LiveKit).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 IN_PROGRESS (`P07-01..03` DONE — 28/36 tasks DONE)** (Socket.IO multiplayer, room/DM chat, LiveKit spatial voice/screen share + `AC-09`/`SEC-17` independently Tech Lead `APPROVED`; next: `P07-04` On-demand Human–AI interaction to close Phase 07).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -11,7 +11,7 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 04 | DONE | `P04-01..03` DONE (`2ae999c`, all 3 independently Tech Lead `APPROVED`; Next.js 16.5.0 + Monaco + xterm.js + `node-pty` + `SEC-16`/`PERF-09` PASS) |
 | 05 | DONE | `P05-01..02` DONE (`f332681`, both independently Tech Lead `APPROVED`; `phaser@4.2.1`, isolated frame store, Project-Original-MIT assets, `PERF-05` adaptive 60/30 FPS + offscreen pause, truthful runner projection & stale event resync) |
 | 06 | DONE | `P06-01..04` DONE (`aca5b52`, all 4 independently Tech Lead `APPROVED`; 5 native providers + 4 CLI adapters certified under `SB-06`/`SEC-09`/`REC-08`/`PERF-07`) |
-| 07 | IN_PROGRESS | `P07-01..02` DONE (`socket.io@4.8.4` invite/multiplayer + committed room/DM chat, live revocation disconnect, single presence authority & DND safety; 5/5 PASS) |
+| 07 | IN_PROGRESS | `P07-01..03` DONE (`socket.io@4.8.4` invite/multiplayer + committed room/DM chat + `livekit-server-sdk@2.20.1` spatial voice/screen share, `AC-09` private isolation & `SEC-17` revocation) |
 | 08 | NOT_STARTED | None |
 | 09 | NOT_STARTED | None |
 
@@ -493,4 +493,21 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p07-01-virtual-office-multiplayer.integration.test.ts tests/integration/p07-02-chat-presence-notifications.integration.test.ts` -> exit `0` (2/2 suites, 5/5 tests PASS in 3.13s)
   - `bun run test:governance` -> exit `0` (27/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P07-02` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 runtime enum check on `office:set_presence` noted for follow-up). Status: `DONE` (27/36 tasks DONE). Next task: `P07-03` (Spatial voice & screen sharing via LiveKit + `AC-09`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P07-02` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 runtime enum check on `office:set_presence` noted for follow-up). Status: `DONE` (27/36 tasks DONE). Committed on `main` at `0aba9c592e5065221ca02e062678aa8fd383fc19`.
+
+## Session 2026-12-07 (29) — P07-03 Spatial Voice & Screen Sharing via LiveKit (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P07-03`, branch `main`, base commit `0aba9c592e5065221ca02e062678aa8fd383fc19`.
+- Actual scope & Decision IDs: Installed exact-pinned `livekit-server-sdk@2.20.1` in `apps/api` (`trustedDependencies: []`, 0 new postinstall scripts); closed `P07-02` MINOR-1 in `apps/api/src/virtual-office-collaboration.ts`; implemented `apps/api/src/spatial-media-controller.ts` (`PROPOSED_SPATIAL_AUDIO_DEFAULTS` marked `status: 'proposed'` + `liveOnlyDefault: true`, `resolveLiveKitEndpoint` blocking silent cloud fallback, `SpatialMediaController` using real `AccessToken` + `TokenVerifier` + `RoomServiceClient`, explicit screen-share consent & server-side stop, open-area 300ms Schmitt-trigger hysteresis, `AC-09` zero-hysteresis private zone isolation, and `SEC-17` immediate server-side `updateSubscriptions`/`removeParticipant` on revocation); verified in `tests/integration/p07-03-spatial-voice-screen-share.integration.test.ts`; updated `validation/dependency-matrix.csv` (row 8). Decisions: `004-A 022 023 025 044 057 064 066 068`.
+- Lockfile digest (`bun.lock` SHA-256): `09992E095E0773A5AA9374A534A526E48FBA59240CC3F3ED2EEA6773776F4CFE`.
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`):
+  - `bun add --cwd apps/api --exact livekit-server-sdk` -> exit `0` (`2.20.1`, 0 new postinstall scripts)
+  - `bun run build` -> exit `0` (7/7 packages)
+  - `bun run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 113 files 0 warnings + ESLint boundary checks passed)
+  - `bun run test` -> exit `0` (6/6 unit tests)
+  - `bun run validate:contracts` -> exit `0`
+  - `bun run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p07-03-spatial-voice-screen-share.integration.test.ts` -> exit `0` (2/2 PASS in 35ms)
+  - `bun run test:governance` -> exit `0` (28/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P07-03` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (28/36 tasks DONE). Next task: `P07-04` (On-demand Human–AI interaction — final task of Phase 07).

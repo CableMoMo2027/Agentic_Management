@@ -18,6 +18,20 @@ export {
 } from './cloud-admission.js';
 export { ProblemException, ProblemExceptionFilter } from './problem.js';
 export {
+  type ActiveScreenShareSession,
+  createLiveKitServerPort,
+  type IssuedMediaToken,
+  type LiveKitDeploymentMode,
+  type LiveKitEndpointConfig,
+  type LiveKitRoomServerPort,
+  PROPOSED_SPATIAL_AUDIO_DEFAULTS,
+  type ProposedSpatialAudioDefaults,
+  resolveLiveKitEndpoint,
+  type SpatialAudioRangeMode,
+  SpatialMediaController,
+  type SpatialSubscriptionState,
+} from './spatial-media-controller.js';
+export {
   attachOfficeCollaborationHandlers,
   type ChatScope,
   type CommittedChatMessage,
