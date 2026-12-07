@@ -29,7 +29,9 @@
     "test:ci-gates": "node ./scripts/test-ci-gates.mjs",
     "generate:contracts": "node ./node_modules/openapi-typescript/bin/cli.js contracts/openapi.yaml -o packages/contracts/src/generated/openapi.types.ts",
     "validate:contracts": "node ./scripts/validate-contracts.mjs",
-    "validate:docs": "uv run validation/validate_documents.py"
+    "validate:docs": "uv run validation/validate_documents.py",
+    "dev:preflight": "node ./scripts/dev-launcher.mjs --preflight-json",
+    "dev:stack": "node ./scripts/dev-launcher.mjs --start-stack"
   },
   "devDependencies": {
     "@asyncapi/parser": "3.6.6",

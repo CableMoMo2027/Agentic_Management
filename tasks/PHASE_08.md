@@ -1,6 +1,6 @@
 # Phase 08 — Hybrid Collaboration & Deployment
 
-**Status:** IN_PROGRESS (`P08-01`, `P08-02`, `P08-04` DONE; `P08-03` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** DONE (`P08-01`, `P08-02`, `P08-04`, `P08-03` DONE — all 4 independently Tech Lead `APPROVED`). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P08-01 — Selective sync and resilient authority
 
@@ -38,9 +38,11 @@
 
 ## P08-03 — Package and verify modes
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P08-02 P07-04 P06-03 P06-04 P08-04
 - Decisions: 042 044 048 051 052 062 067 069
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors; MINOR-1 path-containment check on `backup-manifest.json` relativePath tracked for `P09-01`)
+- Evidence: `packages/config/src/deployment-modes.ts`, `packages/config/src/index.ts`, `packages/config/tsconfig.json`, `infra/compose/docker-compose.full-local.yml`, `scripts/dev-launcher.mjs`, `package.json` (`dev:preflight`, `dev:stack`), `turbo.json`, `tests/integration/p08-03-package-verify-modes.integration.test.ts` (`AC-13`, `REC-09`: 3 deployment modes `local`/`hybrid`/`cloud-office-only`, floating image rejection, reproducible Dev CLI preflight & independent loopback runner, pinned full-local Compose profile, disposable SHA-256 backup/restore & tamper detection, deterministic rollback manifest, approved OSS licenses; Phase 08 `p08-01..04` 4/4 suites / 11/11 tests PASS in 3.71s)
 - Relevant specifications: [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [SYSTEM_ARCHITECTURE](../docs/architecture/SYSTEM_ARCHITECTURE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [DATABASE_DESIGN](../docs/architecture/DATABASE_DESIGN.md), [API_CONTRACTS](../docs/architecture/API_CONTRACTS.md), [EVENT_PROTOCOL](../docs/architecture/EVENT_PROTOCOL.md), [REPOSITORY_STRUCTURE](../docs/architecture/REPOSITORY_STRUCTURE.md), [CODING_ADAPTERS](../docs/agents/CODING_ADAPTERS.md), [MEMORY_SYSTEM](../docs/agents/MEMORY_SYSTEM.md), [SECURITY](../docs/security/SECURITY.md), [SANDBOX_POLICY](../docs/security/SANDBOX_POLICY.md), [DATA_PRIVACY](../docs/security/DATA_PRIVACY.md), [DEVELOPMENT_GUIDE](../docs/development/DEVELOPMENT_GUIDE.md), [CODING_STANDARDS](../docs/development/CODING_STANDARDS.md), [TESTING_STRATEGY](../docs/development/TESTING_STRATEGY.md), [ACCEPTANCE_CRITERIA](../docs/development/ACCEPTANCE_CRITERIA.md), [DEPLOYMENT](../docs/development/DEPLOYMENT.md), [DEPENDENCY_COMPATIBILITY](../docs/specifications/DEPENDENCY_COMPATIBILITY.md), [SANDBOX_PROFILES](../docs/specifications/SANDBOX_PROFILES.md), [RECOVERY_PROTOCOL](../docs/specifications/RECOVERY_PROTOCOL.md)
 
 **Implementation scope:** Create reproducible dev CLI/Compose and local runner installer/service for agreed OS; secure production config, prerequisites, backup/restore/update path; verify all three modes.

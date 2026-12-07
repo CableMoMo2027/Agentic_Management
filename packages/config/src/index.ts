@@ -11,6 +11,23 @@ export const ServerEnvSchema = z.object({
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;
 
+export {
+  assertPinnedContainerImages,
+  type BackupArtifactEntry,
+  type BackupManifest,
+  type BackupRestoreVerificationResult,
+  buildReleaseRollbackManifest,
+  createVerifiedBackupBundle,
+  DEPLOYMENT_MODE_PROFILES,
+  type DeploymentModeKind,
+  type DeploymentModeProfile,
+  PINNED_POSTGRES_IMAGE,
+  type ReleaseRollbackManifest,
+  restoreAndVerifyBackupBundle,
+  validateDeploymentModeConfig,
+  verifyApprovedLicenses,
+} from './deployment-modes.js';
+
 export function parseServerEnv(raw: Record<string, string | undefined>): ServerEnv {
   return ServerEnvSchema.parse(raw);
 }

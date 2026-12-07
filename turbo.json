@@ -3,6 +3,7 @@
   "remoteCache": {
     "enabled": false
   },
+  "globalPassThroughEnv": ["LOCAL_RUNNER_PORT", "WEB_PORT", "DEPLOYMENT_MODE"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

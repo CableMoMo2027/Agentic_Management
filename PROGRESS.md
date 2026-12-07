@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 DONE** (`ef731c9`), **Phase 08 IN_PROGRESS (`P08-01/02/04` DONE — 32/36 tasks DONE)** (Selective sync, X25519 E2EE outbound relay & cross-layer revocation/offline validation independently Tech Lead `APPROVED`; next: `P08-03` Package & verify all 3 modes + Dev CLI to close Phase 08).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 DONE** (`ef731c9`), **Phase 08 DONE** (**33/36 tasks DONE** — Selective sync, X25519 E2EE outbound relay, cross-layer revocation/offline validation, 3 deployment modes, Dev CLI & `REC-09` backup/restore independently Tech Lead `APPROVED`; next: Phase 09 `P09-01` Full acceptance & regression matrix).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -12,7 +12,7 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 05 | DONE | `P05-01..02` DONE (`f332681`, both independently Tech Lead `APPROVED`; `phaser@4.2.1`, isolated frame store, Project-Original-MIT assets, `PERF-05` adaptive 60/30 FPS + offscreen pause, truthful runner projection & stale event resync) |
 | 06 | DONE | `P06-01..04` DONE (`aca5b52`, all 4 independently Tech Lead `APPROVED`; 5 native providers + 4 CLI adapters certified under `SB-06`/`SEC-09`/`REC-08`/`PERF-07`) |
 | 07 | DONE | `P07-01..04` DONE (`ef731c9`, all 4 independently Tech Lead `APPROVED`; `socket.io@4.8.4` multiplayer/chat/revocation/DND + `livekit-server-sdk@2.20.1` spatial voice/screen share + Human–AI consultation, `AC-09/10`, `SEC-11/17`) |
-| 08 | IN_PROGRESS | `P08-01/02/04` DONE (selective sync outbox/inbox + single authority + X25519 E2EE relay + cross-layer revocation & offline validation, `AC-11/12`, `REC-06/11`, `SEC-13`; 7/7 PASS) |
+| 08 | DONE | `P08-01..04` DONE (all 4 independently Tech Lead `APPROVED`; selective sync + single authority + X25519 E2EE relay + revocation/offline + 3 modes/Dev CLI/Compose/`REC-09` backup-restore/licensing, `AC-11/12/13`, `REC-06/09/11`, `SEC-13`; 11/11 PASS) |
 | 09 | NOT_STARTED | None |
 
 ## Current blockers / unresolved prerequisites
@@ -574,4 +574,21 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p08-01-selective-sync-authority.integration.test.ts tests/integration/p08-02-remote-relay.integration.test.ts tests/integration/p08-04-sync-revocation-validation.integration.test.ts` -> exit `0` (3/3 suites, 7/7 tests PASS in 4.01s)
   - `bun run test:governance` -> exit `0` (32/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P08-04` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (32/36 tasks DONE). Next task: `P08-03` (Package & verify all 3 modes + reproducible Dev CLI/Compose — closes Phase 08).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P08-04` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (32/36 tasks DONE). Committed on `main` at `2611a91589f898bbdd15a97807608125e83feba4`.
+
+## Session 2026-12-07 (34) — P08-03 Package & Verify Modes + Phase 08 Exit (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P08-03`, branch `main`, base commit `2611a91589f898bbdd15a97807608125e83feba4`.
+- Actual scope & Decision IDs: Implemented `packages/config/src/deployment-modes.ts` (3 deployment modes `local`/`hybrid`/`cloud-office-only`, pinned `@sha256:` image enforcement rejecting floating tags, `REC-09` disposable backup/restore with SHA-256 coherence & tamper detection + measured `restoreDurationMs`, deterministic release/rollback manifest with `REC-11` step, approved OSS license verification), `infra/compose/docker-compose.full-local.yml` (pinned Postgres 16 loopback-only `127.0.0.1:54322:5432`, `512M` cap, zero mandatory cloud), `scripts/dev-launcher.mjs` (`--preflight-json` and `--start-stack` independent loopback local runner `127.0.0.1:4100` + Next.js web `127.0.0.1:3000`; browser closure does not stop runner; non-healthz fail closed `401`), wired `dev:preflight` & `dev:stack` in `package.json`, declared `globalPassThroughEnv` in `turbo.json`, and verified in `tests/integration/p08-03-package-verify-modes.integration.test.ts`. Decisions: `042 044 048 051 052 062 067 069`.
+- Lockfile digest (`bun.lock` SHA-256): `09992E095E0773A5AA9374A534A526E48FBA59240CC3F3ED2EEA6773776F4CFE` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`):
+  - `bun run build` -> exit `0` (7/7 packages)
+  - `bun run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 123 files 0 warnings + ESLint boundary checks passed)
+  - `bun run test` -> exit `0` (6/6 unit tests)
+  - `bun run validate:contracts` -> exit `0` (Redocly OpenAPI 3.1 + AsyncAPI 3.0 + zero drift)
+  - `bun run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `node ./node_modules/vitest/vitest.mjs run -c vitest.integration.config.ts tests/integration/p08-01-selective-sync-authority.integration.test.ts tests/integration/p08-02-remote-relay.integration.test.ts tests/integration/p08-03-package-verify-modes.integration.test.ts tests/integration/p08-04-sync-revocation-validation.integration.test.ts` -> exit `0` (4/4 suites, 11/11 tests PASS in 3.71s)
+  - `bun run test:governance` -> exit `0` (33/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- Tests not run & why: Live `docker compose up` & Testcontainers PostgreSQL suites (`p01-01..p04-02`) were NOT RUN because Docker Desktop is stopped on the host (zero existing DB schema/migration files modified in Phase 08; scheduled for live re-verification in Phase 09 `P09-01`/`P09-03` before MVP sign-off).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P08-03` files and Phase 08 exit criteria and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 path-containment check on `backup-manifest.json` `relativePath` tracked for `P09-01`). **Phase 08 DONE** (33/36 tasks DONE). Next task: Phase 09 `P09-01` (Full acceptance & regression matrix — 3 tasks remaining to MVP completion).

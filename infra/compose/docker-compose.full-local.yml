@@ -1,0 +1,36 @@
+# Minimal Full-Local Deployment Profile (P08-03 / AC-13 / Decision 042 & 068)
+# Pinned by exact @sha256 digest — zero mandatory cloud services, bounded for 16 GB RAM reference tier.
+name: agentic-management-full-local
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:f2f98726820d342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:54322:5432"
+    environment:
+      POSTGRES_DB: agentic_local
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${LOCAL_POSTGRES_PASSWORD:-agentic-local-dev-change-me}
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "work_mem=4MB"
+      - "-c"
+      - "max_connections=50"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d agentic_local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - agentic_local_pgdata:/var/lib/postgresql/data
+
+volumes:
+  agentic_local_pgdata:
