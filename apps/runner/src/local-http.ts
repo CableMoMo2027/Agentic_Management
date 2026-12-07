@@ -33,6 +33,7 @@ import {
 
 export interface LocalRunnerServerOptions {
   readonly db: EngDatabase;
+  readonly port?: number;
   readonly allowedOrigins: readonly string[];
   readonly verifyBearer: (authorizationHeader: string | undefined) => Promise<DbActorContext>;
   readonly resolveTaskWorktree?: (taskId: string, actor: DbActorContext) => Promise<string | null>;
@@ -179,6 +180,16 @@ export async function startLocalRunnerServer(
           'access-control-max-age': '600',
         });
         res.end();
+        return;
+      }
+
+      // Loopback health probe (after SEC-14 Host & Origin validation; exposes no private workspace data)
+      if ((req.method ?? 'GET') === 'GET' && req.url === '/v1/healthz') {
+        sendJson(res, 200, {
+          status: 'ok',
+          service: 'agentic-local-runner',
+          browserIndependent: true,
+        });
         return;
       }
 
@@ -660,7 +671,7 @@ export async function startLocalRunnerServer(
 
   await new Promise<void>((resolveListen, rejectListen) => {
     server.once('error', rejectListen);
-    server.listen(0, '127.0.0.1', () => {
+    server.listen(options.port ?? 0, '127.0.0.1', () => {
       server.off('error', rejectListen);
       resolveListen();
     });
@@ -680,6 +691,7 @@ export async function startLocalRunnerServer(
       ptyManager.closeAll();
       return new Promise<void>((resolveClose, rejectClose) => {
         server.close((err) => (err ? rejectClose(err) : resolveClose()));
+        server.closeAllConnections?.();
       });
     },
   };

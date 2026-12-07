@@ -1,8 +1,9 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import type { StartedTestContainer } from 'testcontainers';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   assertPinnedContainerImages,
@@ -14,6 +15,7 @@ import {
   validateDeploymentModeConfig,
   verifyApprovedLicenses,
 } from '../../packages/config/dist/index.js';
+import { startEphemeralContainer } from './testcontainers.harness.js';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const tempDirs: string[] = [];
@@ -80,6 +82,13 @@ describe('P08-03 — Package and verify deployment modes, Dev CLI, REC-09 backup
     expect(() => assertPinnedContainerImages(['postgres:latest'])).toThrow(
       /UNSUPPORTED_FLOATING_IMAGE/,
     );
+    // Reject truncated 63-hex sha256 digest (scrutinize BLOCKER-2 regression)
+    expect(() =>
+      assertPinnedContainerImages([
+        'postgres:16-alpine@sha256:f2f98726820d342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d',
+      ]),
+    ).toThrow(/UNSUPPORTED_FLOATING_IMAGE/);
+    expect(PINNED_POSTGRES_IMAGE).toMatch(/@sha256:[0-9a-f]{64}$/);
 
     // 5. Reject local mode claiming mandatory cloud or hybrid missing cloud endpoint
     const localWithCloud = validateDeploymentModeConfig({
@@ -212,4 +221,92 @@ describe('P08-03 — Package and verify deployment modes, Dev CLI, REC-09 backup
     expect(badLicenses.compliant).toBe(false);
     expect(badLicenses.unapproved).toEqual(['unknown-asset:UNLICENSED']);
   });
+
+  it('AC-13 E2E: launches real dev-launcher --runner-only wired to PostgreSQL 16, real runner HTTP & Socket.IO office', async () => {
+    let container: StartedTestContainer | undefined;
+    const childProcs: ReturnType<typeof spawn>[] = [];
+    try {
+      container = await startEphemeralContainer({
+        image: PINNED_POSTGRES_IMAGE,
+        exposedPorts: [5432],
+        env: {
+          POSTGRES_USER: 'postgres',
+          POSTGRES_PASSWORD: 'p08_03_launcher_pw',
+          POSTGRES_DB: 'agentic_launcher_test',
+        },
+      });
+      const pgUrl = `postgresql://postgres:p08_03_launcher_pw@${container.getHost()}:${container.getMappedPort(5432)}/agentic_launcher_test`;
+
+      const child = spawn(
+        process.execPath,
+        [join(ROOT, 'scripts', 'dev-launcher.mjs'), '--runner-only'],
+        {
+          cwd: ROOT,
+          env: {
+            ...process.env,
+            LOCAL_PG_URL: pgUrl,
+            LOCAL_RUNNER_PORT: '0',
+            OFFICE_PORT: '0',
+          },
+          stdio: ['ignore', 'pipe', 'pipe'],
+        },
+      );
+      childProcs.push(child);
+
+      const ready = await new Promise<{
+        runnerUrl: string;
+        officeUrl: string;
+        taskId: string;
+        browserClosureStopsRunner: boolean;
+      }>((resolveReady, rejectReady) => {
+        let stdoutBuf = '';
+        let stderrBuf = '';
+        const timer = setTimeout(
+          () => rejectReady(new Error(`dev-launcher timeout. stderr=${stderrBuf}`)),
+          20_000,
+        );
+        child.stdout.on('data', (chunk: Buffer) => {
+          stdoutBuf += chunk.toString('utf8');
+          for (const line of stdoutBuf.split(/\r?\n/)) {
+            if (line.includes('"dev_stack_ready"')) {
+              clearTimeout(timer);
+              resolveReady(JSON.parse(line));
+              return;
+            }
+          }
+        });
+        child.stderr.on('data', (chunk: Buffer) => {
+          stderrBuf += chunk.toString('utf8');
+        });
+        child.once('exit', (code) => {
+          clearTimeout(timer);
+          rejectReady(new Error(`dev-launcher exited early (${code}): ${stderrBuf}`));
+        });
+      });
+
+      expect(ready.browserClosureStopsRunner).toBe(false);
+
+      // 1. Real runner loopback healthz returns 200 OK
+      const healthRes = await fetch(`${ready.runnerUrl}/v1/healthz`);
+      expect(healthRes.status).toBe(200);
+      const healthBody = (await healthRes.json()) as { status: string; service: string };
+      expect(healthBody.status).toBe('ok');
+      expect(healthBody.service).toBe('agentic-local-runner');
+
+      // 2. Unauthenticated engineering endpoint fails closed 401
+      const unauthTree = await fetch(`${ready.runnerUrl}/v1/tasks/${ready.taskId}/tree`);
+      expect(unauthTree.status).toBe(401);
+
+      // 3. Real Socket.IO office endpoint responds 200 OK
+      const officeRes = await fetch(ready.officeUrl);
+      expect(officeRes.status).toBe(200);
+    } finally {
+      for (const proc of childProcs) {
+        if (!proc.killed) {
+          proc.kill();
+        }
+      }
+      await container?.stop();
+    }
+  }, 60_000);
 });

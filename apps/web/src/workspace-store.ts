@@ -5,9 +5,11 @@ export type WorkspaceShellLayout = 'office' | 'split' | 'engineering';
 
 export interface WorkspaceTaskOption {
   readonly id: string;
+  readonly projectId?: string;
   readonly title: string;
   readonly state: string;
   readonly revision: number;
+  readonly interactiveGrant?: 'read_only' | 'write';
 }
 
 export interface AccessibleNotification {

@@ -639,4 +639,23 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `bun run test:integration` (live Docker Engine `29.4.3`) -> exit `0` (**`31/31` test suites, `89/89` tests PASS in `53.23s`**, 0 failures, 0 skipped)
   - `bun run test:governance` -> exit `0` (**`36/36` tasks DONE verified with per-task independent review evidence**)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected `docs/RELEASE_HANDOFF_MVP.md`, `tasks/PHASE_09.md`, `validation/dependency-matrix.csv`, and `PROGRESS.md` and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors) for `P09-02`, Phase 09 exit, and MVP Release Candidate Handoff (`36/36`). Status: **ALL 10 PHASES / 36 OF 36 TASKS DONE**. Awaiting explicit Owner authorization before `git push` or production deployment.
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected `docs/RELEASE_HANDOFF_MVP.md`, `tasks/PHASE_09.md`, `validation/dependency-matrix.csv`, and `PROGRESS.md` and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors) for `P09-02`, Phase 09 exit, and MVP Release Candidate Handoff (`36/36`). Committed on `main` at `02a79c43fa2fa4100f3a55980e8d15753ad46971`.
+
+## Session 2026-12-07 (38) — Post-MVP Scrutinize Remediation (Tier 1 + Tier 2 Hardening & Real Local Stack Wiring)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P08-03/P09-02/P09-03` remediation, branch `main`, base commit `02a79c43fa2fa4100f3a55980e8d15753ad46971`.
+- Actual scope: Remediated all Tier 1 & Tier 2 `/scrutinize` findings:
+  - Fixed truncated 63-hex Postgres digest (`820d3420` -> exact 64-hex `820d03420`) in `packages/config/src/deployment-modes.ts`, `infra/compose/docker-compose.full-local.yml`, and `docs/RELEASE_HANDOFF_MVP.md`; restored strict `PINNED_DIGEST_REGEX = /@sha256:[0-9a-f]{64}$/i`.
+  - Replaced `scripts/dev-launcher.mjs` stub with real `startLocalRunnerServer` (`apps/runner/src/local-http.ts`, adding optional `port`, loopback `GET /v1/healthz` after SEC-14 checks, and `closeAllConnections`) + real `startVirtualOfficeRealtimeServer` + idempotent PostgreSQL 16 bootstrap & Ed25519 device grant (fail-closed exit 2 if Postgres unreachable; added `--runner-only` mode).
+  - Wired `apps/web/app/page.tsx`, `AdaptiveWorkspaceShell.tsx`, and `VirtualOfficeCanvas.tsx` to real pairing fragment ingestion (scrubbing `window.location.hash` immediately), fail-closed local pairing bar, and real `connectOfficeMultiplayerClient` Socket.IO sync.
+  - Fixed `EngineeringEditor.tsx` / `workspace-store.ts` (`projectId` & `interactiveGrant` no longer conflated/hardcoded) and `TerminalAndApprovalsPanel.tsx` (`useMemo(client)`, real `xterm.js` `write` + `onData` I/O, `try/catch` on `handleCancelPty`).
+  - Added live `dev-launcher.mjs --runner-only` E2E test + 63-hex rejection test (`tests/integration/p08-03-package-verify-modes.integration.test.ts`), structured JSON benchmark logging (`tests/integration/p09-03-performance-recovery.integration.test.ts`), and transparent Tier 3 pre-production cloud wiring notes (`docs/RELEASE_HANDOFF_MVP.md`).
+- Measured benchmark output (`P09-03` on Windows 11 x64 `15.71 GiB` RAM, Node `v26.1.0`):
+  - `PERF-01/02`: `rssBeforeMb=182.92`, `rssAfterMb=182.41`, `startupRepsMs=[11.36, 2.36, 1.09]`, `startupP50Ms=2.36`, `startupP95Ms=11.36`
+  - `PERF-03/04`: 10 concurrent users, `totalMoves=30`, `errors=0`, `p50Ms=7`, `p95Ms=8.69`, `p99Ms=8.82`, `transientMovementDbWrites=0`
+  - `REC-09`: `restoreDurationsMs=[8.3, 5.88, 6.96]`, `restoreP50Ms=6.96`, `restoreP95Ms=8.3`
+- Commands & exit codes (all exit `0`):
+  - `bun run build` (`7/7`), `bun run --cwd apps/web build:next` (Next.js `16.5.0`), `bun run typecheck` (`11/11` + tests), `bun run lint` (`125` files, 0 warnings), `bun run test` (`6/6`), `bun run validate:contracts`, `bun run test:ci-gates` (`8/8`)
+  - `docker compose -f infra/compose/docker-compose.full-local.yml config --quiet` -> exit `0`
+  - `bun run test:integration` (live Docker Engine `29.4.3`) -> exit `0` (**`31/31` suites, `90/90` tests PASS in `67.45s`**, including live `dev-launcher.mjs --runner-only` E2E)
+  - `bun run test:governance` (`36/36 DONE`) + `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) re-reviewed all modified files and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Local `main` ready; awaiting explicit Owner authorization before `git push` or deployment.

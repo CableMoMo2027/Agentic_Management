@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   mapWorkspaceShortcut,
   useWorkspaceEditorStore,
@@ -12,12 +12,15 @@ import { VirtualOfficeCanvas } from './VirtualOfficeCanvas.js';
 
 export interface WorkspaceOption {
   readonly id: string;
+  readonly projectId?: string;
   readonly name: string;
   readonly tasks: readonly WorkspaceTaskOption[];
 }
 
 export interface AdaptiveWorkspaceShellProps {
   readonly runnerBaseUrl: string;
+  readonly officeServerUrl?: string | null;
+  readonly officeId?: string | null;
   readonly accessToken: string | null;
   readonly deviceGrant: string | null;
   readonly workspaces: readonly WorkspaceOption[];
@@ -34,13 +37,75 @@ const LOGICAL_ROLES_PREVIEW = [
 
 export function AdaptiveWorkspaceShell({
   runnerBaseUrl,
+  officeServerUrl = null,
+  officeId = null,
   accessToken,
   deviceGrant,
   workspaces,
 }: AdaptiveWorkspaceShellProps) {
   const store = useWorkspaceEditorStore();
+  const [sessionToken, setSessionToken] = useState<string | null>(accessToken);
+  const [sessionGrant, setSessionGrant] = useState<string | null>(deviceGrant);
+  const [sessionOfficeUrl, setSessionOfficeUrl] = useState<string | null>(officeServerUrl);
+  const [sessionOfficeId, setSessionOfficeId] = useState<string | null>(officeId);
+  const [tokenDraft, setTokenDraft] = useState('');
+  const [grantDraft, setGrantDraft] = useState('');
+  const [overrideWorkspaces, setOverrideWorkspaces] = useState<readonly WorkspaceOption[] | null>(
+    null,
+  );
+
+  useEffect(() => {
+    setSessionToken(accessToken);
+  }, [accessToken]);
+
+  useEffect(() => {
+    setSessionGrant(deviceGrant);
+  }, [deviceGrant]);
+
+  // Accept one-time local pairing credentials from URL fragment (#token=...&grant=...) and scrub hash immediately
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.hash.startsWith('#')) return;
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const hashToken = params.get('token');
+    const hashGrant = params.get('grant');
+    const hashOfficeUrl = params.get('officeUrl');
+    const hashOfficeId = params.get('officeId');
+    const hashWsId = params.get('workspaceId');
+    const hashProjectId = params.get('projectId');
+    const hashTaskId = params.get('taskId');
+    if (hashToken && hashGrant) {
+      setSessionToken(hashToken);
+      setSessionGrant(hashGrant);
+      if (hashOfficeUrl) setSessionOfficeUrl(hashOfficeUrl);
+      if (hashOfficeId) setSessionOfficeId(hashOfficeId);
+      if (hashWsId && hashProjectId && hashTaskId) {
+        setOverrideWorkspaces([
+          {
+            id: hashWsId,
+            projectId: hashProjectId,
+            name: 'Paired Local Workspace',
+            tasks: [
+              {
+                id: hashTaskId,
+                projectId: hashProjectId,
+                title: 'Local Runner Active Task',
+                state: 'implementing',
+                revision: 1,
+                interactiveGrant: 'write',
+              },
+            ],
+          },
+        ]);
+      }
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }, []);
+
+  const effectiveWorkspaces = overrideWorkspaces ?? workspaces;
   const activeWs =
-    workspaces.find((w) => w.id === store.activeWorkspaceId) ?? workspaces[0] ?? null;
+    effectiveWorkspaces.find((w) => w.id === store.activeWorkspaceId) ??
+    effectiveWorkspaces[0] ??
+    null;
 
   useEffect(() => {
     if (activeWs && store.activeWorkspaceId !== activeWs.id) {
@@ -63,7 +128,7 @@ export function AdaptiveWorkspaceShell({
   }, [store.setShellLayout, store.closeApprovalModal, store.pendingApprovalModal]);
 
   const handleWorkspaceChange = (nextWorkspaceId: string) => {
-    const nextWs = workspaces.find((w) => w.id === nextWorkspaceId);
+    const nextWs = effectiveWorkspaces.find((w) => w.id === nextWorkspaceId);
     if (!nextWs) return;
     store.setWorkspaceContext(nextWs.id, nextWs.tasks);
   };
@@ -87,7 +152,7 @@ export function AdaptiveWorkspaceShell({
             value={activeWs?.id ?? ''}
             onChange={(e) => handleWorkspaceChange(e.target.value)}
           >
-            {workspaces.map((ws) => (
+            {effectiveWorkspaces.map((ws) => (
               <option key={ws.id} value={ws.id}>
                 {ws.name}
               </option>
@@ -121,6 +186,43 @@ export function AdaptiveWorkspaceShell({
         {store.notifications[store.notifications.length - 1]?.message ?? ''}
       </output>
 
+      {!sessionToken || !sessionGrant ? (
+        <section className="ew-nav-bar" aria-label="Local Runner Pairing">
+          <span className="ew-muted">
+            Local runner unpaired (fail-closed). Run <code>bun run dev:stack</code> and open its
+            pairing link, or paste credentials:
+          </span>
+          <input
+            type="password"
+            aria-label="Bearer access token"
+            placeholder="Bearer token"
+            value={tokenDraft}
+            onChange={(e) => setTokenDraft(e.target.value)}
+          />
+          <input
+            type="password"
+            aria-label="Ed25519 device grant"
+            placeholder="X-Device-Grant"
+            value={grantDraft}
+            onChange={(e) => setGrantDraft(e.target.value)}
+          />
+          <button
+            type="button"
+            className="ew-tab"
+            onClick={() => {
+              if (tokenDraft.trim() && grantDraft.trim()) {
+                setSessionToken(tokenDraft.trim());
+                setSessionGrant(grantDraft.trim());
+                setTokenDraft('');
+                setGrantDraft('');
+              }
+            }}
+          >
+            Pair Local Runner
+          </button>
+        </section>
+      ) : null}
+
       <div className={`ew-layout-grid ew-layout-${store.shellLayout}`}>
         {store.shellLayout !== 'engineering' ? (
           <section className="ew-office-pane" aria-label="Virtual Office Direct Navigation">
@@ -129,6 +231,9 @@ export function AdaptiveWorkspaceShell({
               paused={store.officeRenderPaused}
               workspaceId={activeWs?.id ?? null}
               workspaceEpoch={store.workspaceEpoch}
+              officeServerUrl={sessionOfficeUrl}
+              officeId={sessionOfficeId}
+              accessToken={sessionToken}
               onOpenLinkedTask={(taskId) => {
                 if (taskId) {
                   store.selectTask(taskId);
@@ -160,9 +265,10 @@ export function AdaptiveWorkspaceShell({
           <div className="ew-engineering-pane">
             <EngineeringEditor
               runnerBaseUrl={runnerBaseUrl}
-              accessToken={accessToken}
-              deviceGrant={deviceGrant}
+              accessToken={sessionToken}
+              deviceGrant={sessionGrant}
               workspaceId={activeWs.id}
+              {...(activeWs.projectId ? { projectId: activeWs.projectId } : {})}
               tasks={activeWs.tasks}
             />
           </div>

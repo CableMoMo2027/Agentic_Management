@@ -13,12 +13,16 @@ import {
   OFFICE_ASSET_MANIFEST,
 } from '../office/asset-manifest.js';
 import { OfficeFrameStateStore } from '../office/frame-state.js';
+import { connectOfficeMultiplayerClient } from '../office/multiplayer-client.js';
 import { PhaserOfficeController } from '../office/phaser-office-controller.js';
 
 export interface VirtualOfficeCanvasProps {
   readonly paused: boolean;
   readonly workspaceId: string | null;
   readonly workspaceEpoch: number;
+  readonly officeServerUrl?: string | null;
+  readonly officeId?: string | null;
+  readonly accessToken?: string | null;
   readonly onOpenLinkedTask?: (taskId: string | null) => void;
 }
 
@@ -26,6 +30,9 @@ export function VirtualOfficeCanvas({
   paused,
   workspaceId,
   workspaceEpoch,
+  officeServerUrl,
+  officeId,
+  accessToken,
   onOpenLinkedTask,
 }: VirtualOfficeCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -42,6 +49,9 @@ export function VirtualOfficeCanvas({
     AVATAR_PRESETS[0]?.presetId ?? 'architect-slate',
   );
   const [mountError, setMountError] = useState<string | null>(null);
+  const [multiplayerStatus, setMultiplayerStatus] = useState<
+    'local_preview' | 'connected' | 'offline'
+  >('local_preview');
   const [agents, setAgents] = useState<readonly AgentOfficeProjection[]>([]);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>('agent-be');
 
@@ -119,6 +129,31 @@ export function VirtualOfficeCanvas({
     frameStoreRef.current?.setReducedMotion(reducedMotion);
   }, [reducedMotion]);
 
+  useEffect(() => {
+    const frameStore = frameStoreRef.current;
+    if (!frameStore || !officeServerUrl || !officeId || !accessToken) {
+      setMultiplayerStatus('local_preview');
+      return;
+    }
+    const client = connectOfficeMultiplayerClient({
+      serverUrl: officeServerUrl,
+      officeId,
+      token: accessToken,
+      frameStore,
+    });
+    const onConnect = () => setMultiplayerStatus('connected');
+    const onDisconnect = () => setMultiplayerStatus('offline');
+    client.socket.on('connect', onConnect);
+    client.socket.on('disconnect', onDisconnect);
+    client.socket.on('connect_error', onDisconnect);
+    return () => {
+      client.socket.off('connect', onConnect);
+      client.socket.off('disconnect', onDisconnect);
+      client.socket.off('connect_error', onDisconnect);
+      client.disconnect();
+    };
+  }, [officeServerUrl, officeId, accessToken]);
+
   const handlePresetChange = (preset: AvatarPreset) => {
     setSelectedPresetId(preset.presetId);
     const frameStore = frameStoreRef.current;
@@ -179,11 +214,27 @@ export function VirtualOfficeCanvas({
             ))}
           </select>
         </label>
+        <span className="ew-badge" data-testid="office-multiplayer-status">
+          Office Sync:{' '}
+          {multiplayerStatus === 'connected'
+            ? 'Live (Socket.IO)'
+            : multiplayerStatus === 'offline'
+              ? 'Offline'
+              : 'Local Preview'}
+        </span>
       </div>
 
       {mountError ? (
         <div role="alert" className="ew-alert ew-alert-error">
           {mountError}
+          <span className="ew-badge" data-testid="office-multiplayer-status">
+            Office Sync:{' '}
+            {multiplayerStatus === 'connected'
+              ? 'Live (Socket.IO)'
+              : multiplayerStatus === 'offline'
+                ? 'Offline'
+                : 'Local Preview'}
+          </span>
         </div>
       ) : null}
 
@@ -234,6 +285,14 @@ export function VirtualOfficeCanvas({
               Open Linked Panel
             </button>
           ) : null}
+          <span className="ew-badge" data-testid="office-multiplayer-status">
+            Office Sync:{' '}
+            {multiplayerStatus === 'connected'
+              ? 'Live (Socket.IO)'
+              : multiplayerStatus === 'offline'
+                ? 'Offline'
+                : 'Local Preview'}
+          </span>
         </div>
       ) : null}
 

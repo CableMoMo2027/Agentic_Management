@@ -19,6 +19,8 @@ export interface EngineeringEditorProps {
   readonly accessToken: string | null;
   readonly deviceGrant: string | null;
   readonly workspaceId: string;
+  readonly projectId?: string;
+  readonly interactiveGrant?: 'read_only' | 'write';
   readonly tasks: readonly WorkspaceTaskOption[];
 }
 
@@ -27,10 +29,13 @@ export function EngineeringEditor({
   accessToken,
   deviceGrant,
   workspaceId,
+  projectId,
+  interactiveGrant,
   tasks,
 }: EngineeringEditorProps) {
   const store = useWorkspaceEditorStore();
   const [saving, setSaving] = useState(false);
+  const selectedTask = tasks.find((t) => t.id === store.selectedTaskId) ?? null;
 
   const client = useMemo(
     () =>
@@ -234,9 +239,9 @@ export function EngineeringEditor({
               runnerBaseUrl={runnerBaseUrl}
               accessToken={accessToken}
               deviceGrant={deviceGrant}
-              projectId={workspaceId}
+              projectId={selectedTask?.projectId ?? projectId ?? workspaceId}
               taskId={store.selectedTaskId}
-              interactiveGrant="read_only"
+              interactiveGrant={selectedTask?.interactiveGrant ?? interactiveGrant ?? 'read_only'}
             />
           ) : store.viewMode === 'diff' ? (
             <section className="ew-diff-panel" aria-label="Worktree Unified Diff">

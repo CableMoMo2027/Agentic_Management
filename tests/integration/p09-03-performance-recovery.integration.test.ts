@@ -78,9 +78,23 @@ describe('P09-03 — Controlled performance & recovery validation (PERF-01..09, 
     }
 
     const rssAfterMb = Math.round((process.memoryUsage().rss / (1024 * 1024)) * 100) / 100;
+    const startupP50Ms = percentile(startupDurationsMs, 50);
+    const startupP95Ms = percentile(startupDurationsMs, 95);
+    console.info(
+      JSON.stringify({
+        benchmark: 'P09-03/PERF-01-02',
+        hostTotalGb,
+        hostFreeGb,
+        rssBeforeMb,
+        rssAfterMb,
+        startupRepsMs: startupDurationsMs,
+        startupP50Ms,
+        startupP95Ms,
+      }),
+    );
     expect(startupDurationsMs).toHaveLength(3);
-    expect(percentile(startupDurationsMs, 95)).toBeGreaterThanOrEqual(0);
-    expect(percentile(startupDurationsMs, 95)).toBeLessThan(3000);
+    expect(startupP95Ms).toBeGreaterThanOrEqual(0);
+    expect(startupP95Ms).toBeLessThan(3000);
     expect(rssBeforeMb).toBeGreaterThan(0);
     expect(rssAfterMb).toBeGreaterThan(0);
     expect(hostTotalGb).toBeGreaterThan(0);
@@ -159,6 +173,18 @@ describe('P09-03 — Controlled performance & recovery validation (PERF-01..09, 
       const p50 = percentile(latenciesMs, 50);
       const p95 = percentile(latenciesMs, 95);
       const p99 = percentile(latenciesMs, 99);
+      console.info(
+        JSON.stringify({
+          benchmark: 'P09-03/PERF-03-04',
+          concurrentUsers: 10,
+          totalMoves: latenciesMs.length,
+          errors,
+          p50Ms: p50,
+          p95Ms: p95,
+          p99Ms: p99,
+          transientMovementDbWrites: authority.getWriteMetrics().transientMovementDbWrites,
+        }),
+      );
 
       expect(errors).toBe(0);
       expect(latenciesMs).toHaveLength(30);
@@ -297,7 +323,18 @@ describe('P09-03 — Controlled performance & recovery validation (PERF-01..09, 
       restoreDurationsMs.push(res.restoreDurationMs);
     }
 
+    const restoreP50Ms = percentile(restoreDurationsMs, 50);
+    const restoreP95Ms = percentile(restoreDurationsMs, 95);
+    console.info(
+      JSON.stringify({
+        benchmark: 'P09-03/REC-09',
+        repetitions: restoreDurationsMs.length,
+        restoreDurationsMs,
+        restoreP50Ms,
+        restoreP95Ms,
+      }),
+    );
     expect(restoreDurationsMs).toHaveLength(3);
-    expect(percentile(restoreDurationsMs, 95)).toBeGreaterThanOrEqual(0);
+    expect(restoreP95Ms).toBeGreaterThanOrEqual(0);
   });
 });

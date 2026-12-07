@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 export type DeploymentModeKind = 'local' | 'hybrid' | 'cloud-office-only';
 
 export const PINNED_POSTGRES_IMAGE =
-  'postgres:16-alpine@sha256:f2f98726820d342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d';
+  'postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d';
 
 export interface DeploymentModeProfile {
   readonly mode: DeploymentModeKind;
@@ -48,7 +48,7 @@ export const DEPLOYMENT_MODE_PROFILES: Readonly<Record<DeploymentModeKind, Deplo
     },
   };
 
-const PINNED_DIGEST_REGEX = /@sha256:[0-9a-f]{32,64}$/i;
+const PINNED_DIGEST_REGEX = /@sha256:[0-9a-f]{64}$/i;
 
 export function assertPinnedContainerImages(images: readonly string[]): void {
   for (const img of images) {

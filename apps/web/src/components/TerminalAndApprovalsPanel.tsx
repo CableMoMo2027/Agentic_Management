@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   createLocalEditorClient,
   LocalEditorProblemError,
@@ -31,16 +31,32 @@ export function TerminalAndApprovalsPanel({
   const [report, setReport] = useState<LocalTaskQualityReport | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const termContainerRef = useRef<HTMLElement | null>(null);
+  const termInstanceRef = useRef<{
+    write: (data: string) => void;
+    writeln: (data: string) => void;
+    dispose: () => void;
+  } | null>(null);
+  const sessionRef = useRef<LocalPtySession | null>(null);
+  sessionRef.current = session;
+  const lastWrittenLenRef = useRef(0);
 
-  const client = createLocalEditorClient({
-    runnerBaseUrl,
-    getAccessToken: () => accessToken,
-    getDeviceGrant: () => deviceGrant,
-  });
+  const client = useMemo(
+    () =>
+      createLocalEditorClient({
+        runnerBaseUrl,
+        getAccessToken: () => accessToken,
+        getDeviceGrant: () => deviceGrant,
+      }),
+    [runnerBaseUrl, accessToken, deviceGrant],
+  );
 
   useEffect(() => {
     let active = true;
-    let term: { dispose: () => void } | null = null;
+    let term: {
+      write: (data: string) => void;
+      writeln: (data: string) => void;
+      dispose: () => void;
+    } | null = null;
     // Lazy-load xterm.js only when Terminal panel is mounted (PERF-09 / PERFORMANCE_BUDGET.md)
     void import('@xterm/xterm')
       .then(({ Terminal }) => {
@@ -52,26 +68,55 @@ export function TerminalAndApprovalsPanel({
           theme: { background: '#0c1017', foreground: '#e6edf7' },
         });
         term = instance;
+        termInstanceRef.current = instance;
         instance.open(termContainerRef.current);
-        instance.writeln('Scoped Local Terminal ready (connect runner to attach PTY).');
+        instance.writeln('Scoped Local Terminal ready (click Attach PTY to connect).');
+        if (interactiveGrant === 'write') {
+          instance.onData((data) => {
+            const activeSession = sessionRef.current;
+            if (activeSession?.state !== 'open') return;
+            void client
+              .writePtyInput(activeSession.sessionId, data)
+              .then(() => client.readPtyOutput(activeSession.sessionId))
+              .then((snap) => {
+                setOutput(snap.output);
+                const delta = snap.output.slice(lastWrittenLenRef.current);
+                if (delta) {
+                  instance.write(delta);
+                  lastWrittenLenRef.current = snap.output.length;
+                }
+              })
+              .catch((err: unknown) => {
+                setStatusError(
+                  err instanceof LocalEditorProblemError
+                    ? `${err.problem.code}: ${err.problem.title}`
+                    : 'Failed to write PTY input',
+                );
+              });
+          });
+        }
       })
       .catch(() => {
         // Fallback <pre> below remains accessible
       });
     return () => {
       active = false;
+      termInstanceRef.current = null;
+      lastWrittenLenRef.current = 0;
       term?.dispose();
     };
-  }, [interactiveGrant]);
+  }, [interactiveGrant, client]);
 
   const handleOpenPty = async () => {
     setStatusError(null);
+    lastWrittenLenRef.current = 0;
     try {
       const opened = await client.openPty(taskId, {
         interactiveGrant,
         transportMode: 'local_direct',
       });
       setSession(opened);
+      termInstanceRef.current?.writeln(`\r\n[PTY ${opened.sessionId} attached (${opened.state})]`);
     } catch (err) {
       setStatusError(
         err instanceof LocalEditorProblemError
@@ -89,6 +134,11 @@ export function TerminalAndApprovalsPanel({
       setCmdInput('');
       const snap = await client.readPtyOutput(session.sessionId);
       setOutput(snap.output);
+      const delta = snap.output.slice(lastWrittenLenRef.current);
+      if (delta) {
+        termInstanceRef.current?.write(delta);
+        lastWrittenLenRef.current = snap.output.length;
+      }
     } catch (err) {
       setStatusError(
         err instanceof LocalEditorProblemError
@@ -100,8 +150,18 @@ export function TerminalAndApprovalsPanel({
 
   const handleCancelPty = async () => {
     if (!session) return;
-    const closed = await client.cancelPty(session.sessionId);
-    setSession(closed);
+    setStatusError(null);
+    try {
+      const closed = await client.cancelPty(session.sessionId);
+      setSession(closed);
+      termInstanceRef.current?.writeln(`\r\n[PTY ${closed.sessionId} closed]`);
+    } catch (err) {
+      setStatusError(
+        err instanceof LocalEditorProblemError
+          ? `${err.problem.code}: ${err.problem.title}`
+          : 'Failed to cancel PTY session',
+      );
+    }
   };
 
   const handleLoadReport = async () => {

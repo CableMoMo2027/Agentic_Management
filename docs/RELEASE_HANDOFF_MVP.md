@@ -7,7 +7,7 @@
 - **Base Commit Reviewed:** `232fbaf966e8398c61405216444f268d7cbb91af` (plus this handoff & Phase 09 closure commit)
 - **Lockfile Digest (`bun.lock` SHA-256):** `09992E095E0773A5AA9374A534A526E48FBA59240CC3F3ED2EEA6773776F4CFE`
 - **Dependency Trust Policy:** `"trustedDependencies": []` (zero blanket postinstall trust; all direct dependencies exact-pinned)
-- **Pinned PostgreSQL Container Image:** `postgres:16-alpine@sha256:f2f98726820d342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d`
+- **Pinned PostgreSQL Container Image:** `postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d`
 - **Verified Reference Host:** Windows 11 x64 (`i7-12650H`, `15.71 GiB` RAM), `Node v26.1.0`, `Bun 1.4.5`, `Docker Engine 29.4.3`
 - **Confirmed Decisions Covered:** `76 / 76`
 - **Completed Tasks:** `36 / 36` across Phases `00–09` (all 36 independently Tech Lead reviewed by distinct reviewer `c5da405c-7e03-4acf-8f13-313fd2f8f08c`)
@@ -35,8 +35,9 @@
 - **Unit & Full Integration Matrix:** `bun run test` and `bun run test:integration`
 - **Governance & Doc Validation:** `bun run test:governance` and `uv run validation/validate_documents.py`
 - **Environment Preflight (3 modes):** `bun run dev:preflight` (`scripts/dev-launcher.mjs --preflight-json`)
-- **Start Local Runner (`127.0.0.1:4100`) + Web UI (`127.0.0.1:3000`):** `bun run dev:stack`
-- **Full-Local PostgreSQL Compose Profile:** `docker compose -f infra/compose/docker-compose.full-local.yml up -d`
+- **Start Full-Local PostgreSQL first:** `docker compose -f infra/compose/docker-compose.full-local.yml up -d`
+- **Start Real Local Runner (`127.0.0.1:4100`) + Socket.IO Virtual Office (`127.0.0.1:4200`) + Web UI (`127.0.0.1:3000`):** `bun run dev:stack` (fails closed if local PostgreSQL is not running; prints one-time `#token=...&grant=...` pairing link stripped from URL history on load)
+- **Headless Local Runner + Virtual Office only:** `node ./scripts/dev-launcher.mjs --runner-only`
 
 ## 4. Backup, Restore & Rollback Procedure (`REC-09` / `REC-11`)
 1. Create a verified SHA-256 backup bundle via `createVerifiedBackupBundle(...)` (`packages/config/src/deployment-modes.ts`).
@@ -49,7 +50,9 @@
 
 ## 5. Known Limitations & Owner Release Gates
 - **No Unapproved Push/Deploy:** Commits remain local on `main` until the Owner explicitly authorizes `git push` or deployment.
-- **Pre-Production Staging Checks:**
+- **Pre-Production Staging & Cloud Wiring Checks (Tier 3):**
+  - `apps/api/src/app.ts` currently mounts `WorkspacesController` as the NestJS/Fastify reference route; mounting the remaining OpenAPI 3.1 HTTP controllers into a standalone `apps/api/src/main.ts` server is required before cloud multi-user deployment.
+  - `SelectiveSyncOutbox`/`SelectiveSyncInbox` (`apps/api/src/selective-sync.ts`) and `OutboundRemoteRelayController` (`apps/runner/src/remote-relay.ts`) are verified in-memory domain controllers; wiring PostgreSQL persistence (`outbox_events`, `inbox_events`, `runner_leases`, durable replay sets) and outbound WebSocket transport is required before cloud/hybrid production launch.
   - `PERF-04` 30-minute continuous soak test with 10 live browser + voice participants is not run in automated CI and should be executed on Owner staging hardware before public launch.
   - External BYOK AI provider calls (OpenAI, Anthropic, Gemini, OpenRouter), cloud Supabase, and cloud LiveKit deployments require Owner-supplied credentials and production topology selection (`OPEN_QUESTIONS.md`).
   - Enhanced container runtime (`gVisor`/`runsc`) is not installed on the Windows 11 WSL2 dev host and correctly fails closed (`UNSUPPORTED_RUNTIME`) when requested; Linux staging/production hosts with `runsc` can enable it without code changes.
