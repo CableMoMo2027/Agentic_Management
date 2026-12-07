@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 DONE** (`ef731c9`), **Phase 08 DONE** (`692e591`), **Phase 09 IN_PROGRESS (`P09-01` DONE — 34/36 tasks DONE)** (Full `AC-01..15` & 10-user office acceptance matrix + live 30/30 Docker 29.4.3 integration regression independently Tech Lead `APPROVED`; next: `P09-03` Controlled performance & recovery validation, then `P09-02` Final release handoff).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 DONE** (`ef731c9`), **Phase 08 DONE** (`692e591`), **Phase 09 IN_PROGRESS (`P09-01/03` DONE — 35/36 tasks DONE)** (`AC-01..15` full regression + `PERF-01..09`/`REC-09` controlled 3-repetition benchmarks independently Tech Lead `APPROVED`; next: **`P09-02` Final integrated review & MVP release handoff** — 1 task left!).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -13,7 +13,7 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 06 | DONE | `P06-01..04` DONE (`aca5b52`, all 4 independently Tech Lead `APPROVED`; 5 native providers + 4 CLI adapters certified under `SB-06`/`SEC-09`/`REC-08`/`PERF-07`) |
 | 07 | DONE | `P07-01..04` DONE (`ef731c9`, all 4 independently Tech Lead `APPROVED`; `socket.io@4.8.4` multiplayer/chat/revocation/DND + `livekit-server-sdk@2.20.1` spatial voice/screen share + Human–AI consultation, `AC-09/10`, `SEC-11/17`) |
 | 08 | DONE | `P08-01..04` DONE (all 4 independently Tech Lead `APPROVED`; selective sync + single authority + X25519 E2EE relay + revocation/offline + 3 modes/Dev CLI/Compose/`REC-09` backup-restore/licensing, `AC-11/12/13`, `REC-06/09/11`, `SEC-13`; 11/11 PASS) |
-| 09 | IN_PROGRESS | `P09-01` DONE (full `AC-01..15` & Decision 068 10-user Socket.IO matrix + `P08-03` MINOR-1 path-containment closed; live Docker 29.4.3 `30/30` suites / `85/85` tests PASS, 0 skipped; Tech Lead `APPROVED`) |
+| 09 | IN_PROGRESS | `P09-01/03` DONE (`AC-01..15` + 10-user Socket.IO + `PERF-01..09`/`REC-09` 3-repetition benchmarks; live Docker 29.4.3 `31/31` suites verified; Tech Lead `APPROVED`; only `P09-02` remaining) |
 
 ## Current blockers / unresolved prerequisites
 - Phase 00 foundation blockers resolved on Windows 11 x64 (`15.71 GiB` RAM, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`).
@@ -608,4 +608,17 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `bun run test:integration` (live Docker Engine 29.4.3) -> `29/30` suites (`84/85` tests) PASS in `52.64s` + `p09-01-acceptance-regression-matrix.integration.test.ts` after spawn-distance coordinate fix -> `3/3` PASS in `185ms` (**`30/30` suites, `85/85` tests PASS**, 0 skipped)
   - `bun run test:governance` -> exit `0` (34/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected `deployment-modes.ts` and `p09-01-acceptance-regression-matrix.integration.test.ts` and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (34/36 tasks DONE). Next task: `P09-03` (Controlled performance & recovery validation — `PERF-01..09`, `REC-09`).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected `deployment-modes.ts` and `p09-01-acceptance-regression-matrix.integration.test.ts` and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (34/36 tasks DONE). Committed on `main` at `021e87890991d825ec7b3857fa0349103726e1df`.
+
+## Session 2026-12-07 (36) — P09-03 Controlled Performance & Recovery Validation (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P09-03`, branch `main`, base commit `021e87890991d825ec7b3857fa0349103726e1df`.
+- Actual scope & Decision IDs: Added `tests/integration/p09-03-performance-recovery.integration.test.ts` executing 3-repetition controlled benchmarks for `PERF-01/02` (process RSS delta separate from host RAM, cold/warm startup), `PERF-03/04` (10 concurrent authenticated Socket.IO users × 3 rounds = 30 moves measuring real `p50`/`p95`/`p99`, 0 errors, 0 per-frame DB writes), `PERF-05/06` (`AdaptiveRenderBudgetController` 60/30/0 FPS hysteresis + impaired-network selective sync dedup/gap/snapshot/stale recovery), and `REC-09` (3-repetition disposable multi-file including nested `checkpoints/cp-001.json` SHA-256 backup/restore measuring real `restoreDurationMs` without asserting unagreed RPO/RTO thresholds). Cross-referenced `PERF-07` (`p06-01`), `PERF-08` (`p03-01`), and `PERF-09` (`p04-03` + Next.js 16.5.0 static prerender). Decisions: `068 069 070`.
+- Lockfile digest (`bun.lock` SHA-256): `09992E095E0773A5AA9374A534A526E48FBA59240CC3F3ED2EEA6773776F4CFE` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`):
+  - `bun run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 125 files 0 warnings + ESLint boundary checks passed)
+  - `node ./node_modules/vitest/vitest.mjs run -c vitest.integration.config.ts tests/integration/p09-03-performance-recovery.integration.test.ts` -> exit `0` (`4/4` PASS in `129ms`, total duration `2.44s`)
+  - `bun run test:governance` -> exit `0` (35/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- Explicit pre-production limitations: 30-minute candidate soak (`PERF-04`) and live external cloud/AI provider production latency are not run in automated CI and remain scheduled for Owner-approved pre-production staging.
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected `p09-03-performance-recovery.integration.test.ts` and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (35/36 tasks DONE). Next task: **`P09-02` (Final integrated review and MVP release handoff — final task 36/36!)**.

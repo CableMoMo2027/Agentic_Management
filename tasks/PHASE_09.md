@@ -1,6 +1,6 @@
 # Phase 09 — MVP Release Validation
 
-**Status:** IN_PROGRESS (`P09-01` DONE; `P09-03`, `P09-02` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** IN_PROGRESS (`P09-01`, `P09-03` DONE; `P09-02` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P09-01 — Full acceptance and regression matrix
 
@@ -36,9 +36,11 @@
 
 ## P09-03 — Repeat controlled performance and recovery validation
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P09-01
 - Decisions: 068 069 070
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors, 0 minors)
+- Evidence: `tests/integration/p09-03-performance-recovery.integration.test.ts` (`PERF-01..06` & `REC-09`: 3-repetition RSS delta & cold/warm startup, 10-user × 3-round Socket.IO `p50`/`p95`/`p99` latency with 0 errors & 0 per-frame DB writes, `AdaptiveRenderBudgetController` 60/30/0 FPS hysteresis, impaired-network gap/dedup/snapshot recovery, 3-repetition multi-file `REC-09` SHA-256 backup/restore drill; 4/4 PASS in 129ms; cross-referenced `PERF-07` `p06-01`, `PERF-08` `p03-01`, `PERF-09` `p04-03` + Next.js 16.5.0 build; 30-min soak & external cloud latency explicitly documented as pre-production limitations)
 - Relevant specifications: [PERFORMANCE_BUDGET](../docs/specifications/PERFORMANCE_BUDGET.md), [BENCHMARK_PLAN](../docs/specifications/BENCHMARK_PLAN.md), [RECOVERY_PROTOCOL](../docs/specifications/RECOVERY_PROTOCOL.md)
 
 **Implementation scope:** Calibrate and agree thresholds with Owner, run reproducible workloads and impaired network tests, compare baseline, backup/restore fixture and record limitations.
