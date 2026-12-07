@@ -1,12 +1,14 @@
 # Phase 06 — Provider & Coding Agent Integration
 
-**Status:** NOT_STARTED. Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** IN_PROGRESS (`P06-01` DONE; `P06-02..04` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P06-01 — Complete native provider matrix
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P02-02 P03-02
 - Decisions: 007 007-A 007-B 047 055 062 068 069
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors)
+- Evidence: `apps/runner/src/provider-matrix.ts`, `tests/integration/p06-01-provider-matrix.integration.test.ts` (all 5 native providers: OpenAI, Anthropic, Google Gemini, OpenRouter, local-openai-compatible; discovery, BYOK auth/redaction, `REC-08` invalid key/outage/no-silent-fallback/cost limit, `PERF-07` benchmark matrix, `localOnly`, `AbortSignal` cancel; 5/5 non-Docker suites / 19/19 tests PASS; Docker/Postgres suites NOT_RUN while Docker Desktop stopped; opt-in live third-party calls require Owner BYOK keys)
 - Relevant specifications: [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [AGENT_ARCHITECTURE](../docs/agents/AGENT_ARCHITECTURE.md), [MODEL_ROUTING](../docs/agents/MODEL_ROUTING.md), [CODING_ADAPTERS](../docs/agents/CODING_ADAPTERS.md), [DATA_PRIVACY](../docs/security/DATA_PRIVACY.md), [CODING_STANDARDS](../docs/development/CODING_STANDARDS.md), [ACCEPTANCE_CRITERIA](../docs/development/ACCEPTANCE_CRITERIA.md), [DEPENDENCY_COMPATIBILITY](../docs/specifications/DEPENDENCY_COMPATIBILITY.md), [BENCHMARK_PLAN](../docs/specifications/BENCHMARK_PLAN.md), [ERROR_HANDLING](../docs/specifications/ERROR_HANDLING.md)
 
 **Implementation scope:** Validate OpenAI, Anthropic, Google Gemini, OpenRouter and compatible local endpoint; BYOK/discovery/manual override/cost policy; pin compatible SDK versions.

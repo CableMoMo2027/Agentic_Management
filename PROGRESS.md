@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`P05-01..02` both independently Tech Lead `APPROVED`; `phaser@4.2.1` + `PERF-05` adaptive 60/30 FPS + truthful AI office state; 17/17 integration suites / 51/51 tests PASS; **21/36 tasks DONE**; next: `P06-01`).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 IN_PROGRESS (`P06-01` DONE — 22/36 tasks DONE)** (5-provider native matrix + `REC-08`/`PERF-07` independently Tech Lead `APPROVED`; next: `P06-02` Codex & Claude Code CLI adapters).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -9,8 +9,8 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 02 | DONE | `P02-01..04` DONE (`ec41fda`, all 4 independently Tech Lead `APPROVED`; `SB-01..05/07..10`, `SEC-03/06/08/12/15`, `REC-01/02/03/07/10` PASS) |
 | 03 | DONE | `P03-01..04` DONE (`854c7f3`, all 4 independently Tech Lead `APPROVED`; `AC-01/02/03`, `SEC-02/05/07/10/12`, `REC-04/05`, `PERF-08` PASS) |
 | 04 | DONE | `P04-01..03` DONE (`2ae999c`, all 3 independently Tech Lead `APPROVED`; Next.js 16.5.0 + Monaco + xterm.js + `node-pty` + `SEC-16`/`PERF-09` PASS) |
-| 05 | DONE | `P05-01..02` DONE (both independently Tech Lead `APPROVED`; `phaser@4.2.1`, isolated frame store, Project-Original-MIT assets, `PERF-05` adaptive 60/30 FPS + offscreen pause, truthful runner projection & stale event resync; 17/17 integration suites / 51/51 tests PASS) |
-| 06 | NOT_STARTED | None |
+| 05 | DONE | `P05-01..02` DONE (`f332681`, both independently Tech Lead `APPROVED`; `phaser@4.2.1`, isolated frame store, Project-Original-MIT assets, `PERF-05` adaptive 60/30 FPS + offscreen pause, truthful runner projection & stale event resync) |
+| 06 | IN_PROGRESS | `P06-01` DONE (native 5-provider matrix OpenAI/Anthropic/Gemini/OpenRouter/local, BYOK redaction, `REC-08` & `PERF-07` PASS; independently Tech Lead `APPROVED`) |
 | 07 | NOT_STARTED | None |
 | 08 | NOT_STARTED | None |
 | 09 | NOT_STARTED | None |
@@ -393,4 +393,21 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `bun run test:integration` -> exit `0` (17/17 suites, 51/51 tests PASS in 36.26s)
   - `bun run test:governance` -> exit `0` (21/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P05-02` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 monotonic snapshot sequence guard noted for follow-up; **Phase 05 Exit Confirmed**). Status: `DONE` (**Phase 05 DONE**, 21/36 tasks DONE). Next task: `P06-01` (Phase 06 — Providers, CLI Adapters & Local AI).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P05-02` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 monotonic snapshot sequence guard noted for follow-up; **Phase 05 Exit Confirmed**). Status: `DONE` (**Phase 05 DONE**, 21/36 tasks DONE). Committed on `main` at `f332681298a75dfe6198dba089791dcb2877490f` (pushed `473986a` to `origin/main` after Owner authorization).
+
+## Session 2026-12-07 (23) — P06-01 Complete Native Provider Matrix (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P06-01`, branch `main`, base commit `473986a9ae3bd269a055e663dae7d24b587cf1f3`.
+- Actual scope & Decision IDs: Implemented `apps/runner/src/provider-matrix.ts` supporting all 5 confirmed native providers (`openai`, `anthropic`, `gemini`, `openrouter`, `local-openai-compatible`) with zero extra SDK bloat: protocol-exact HTTP endpoints & model discovery (`/v1/models`, `/v1beta/models`, `/api/v1/models`), explicit BYOK credential checks (no undocumented ambient auth reuse), Gemini key strictly in `x-goog-api-key` header (never URL query), `redactProviderSecrets` scrubbing API keys/bearer tokens, loopback enforcement on local endpoints, `NativeProviderRouter` with `localOnly` isolation, manual override capability checks, `REC-08` cost budget stop (`402 COST_BUDGET_EXHAUSTED`), no silent fallback on invalid key/cancel/outage unless explicitly listed in authorized `allowedFallbacks`, `AbortSignal` cancel (`499 RUN_CANCELLED`), and `PERF-07` `runBenchmarkMatrix` distinguishing `usageStatus: 'measured' | 'unknown'` and `estimatedCostUsd: number | null`; verified in `tests/integration/p06-01-provider-matrix.integration.test.ts` over 5 loopback protocol-exact HTTP servers; updated `validation/dependency-matrix.csv`. Decisions: `007 007-A 007-B 047 055 062 068 069`.
+- Lockfile digest (`bun.lock` SHA-256): `654796035C56AE6556A8491A695C8684A43CA2D69912C309AC5CC28B57F93A59` (zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`):
+  - `bun run build` -> exit `0` (7/7 packages)
+  - `bun run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 101 files 0 warnings + ESLint boundary checks passed)
+  - `bun run test` -> exit `0` (6/6 unit tests)
+  - `bun run validate:contracts` -> exit `0`
+  - `bun run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p06-01-provider-matrix.integration.test.ts tests/integration/p02-02-model-tool-loop.integration.test.ts tests/integration/p04-03-adaptive-workspace.integration.test.ts tests/integration/p05-01-phaser-foundation.integration.test.ts tests/integration/p05-02-ai-office-state.integration.test.ts` -> exit `0` (5/5 suites, 19/19 tests PASS in 3.50s)
+  - `bun run test:governance` -> exit `0` (22/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+  - **Not run / limitations:** 13 Docker/Postgres integration suites were NOT RUN in this session because Docker Desktop was stopped on the host; live external third-party provider API calls require opt-in Owner BYOK keys (not bundled).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P06-01` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 IPv6 `[::1]` hostname check & MINOR-2 fallback capability filter tracked for `P06-04`). Status: `DONE` (22/36 tasks DONE). Next task: `P06-02` (Codex and Claude Code CLI adapters).

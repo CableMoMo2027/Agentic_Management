@@ -191,6 +191,23 @@ export {
   type IndependentReviewCallbackInput,
   type IndependentReviewCallbackResult,
 } from './project-delivery.js';
+export {
+  type CostPolicyGuard,
+  createNativeProviderClient,
+  type DiscoveredProviderModel,
+  type NativeProviderClient,
+  type NativeProviderKind,
+  NativeProviderRouter,
+  type NormalizedProviderTurnResult,
+  type ProviderBenchmarkEntry,
+  type ProviderEndpointConfig,
+  type ProviderFailureAction,
+  type ProviderModelCapabilities,
+  type RouteSelectionDecision,
+  type RouteSelectionRequest,
+  redactProviderSecrets,
+  type UsageStatus,
+} from './provider-matrix.js';
 
 export function describeRunnerRuntime() {
   const env = parseServerEnv(process.env);
