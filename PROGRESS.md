@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 DONE** (`ef731c9`), **Phase 08 DONE** (`692e591`), **Phase 09 IN_PROGRESS (`P09-01/03` DONE — 35/36 tasks DONE)** (`AC-01..15` full regression + `PERF-01..09`/`REC-09` controlled 3-repetition benchmarks independently Tech Lead `APPROVED`; next: **`P09-02` Final integrated review & MVP release handoff** — 1 task left!).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions **76/76 confirmed**; **ALL 10 PHASES DONE (`36/36` tasks DONE)**: Phase 00 (`b766282`), Phase 01 (`14c0fa2`), Phase 02 (`ec41fda`), Phase 03 (`854c7f3`), Phase 04 (`2ae999c`), Phase 05 (`f332681`), Phase 06 (`aca5b52`), Phase 07 (`ef731c9`), Phase 08 (`692e591`), **Phase 09 DONE (`P09-01/03/02` DONE — 36/36 tasks independently Tech Lead `APPROVED`)**. Final MVP release handoff recorded in `docs/RELEASE_HANDOFF_MVP.md` (awaiting explicit Owner authorization before `git push` or deployment).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -13,7 +13,7 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 06 | DONE | `P06-01..04` DONE (`aca5b52`, all 4 independently Tech Lead `APPROVED`; 5 native providers + 4 CLI adapters certified under `SB-06`/`SEC-09`/`REC-08`/`PERF-07`) |
 | 07 | DONE | `P07-01..04` DONE (`ef731c9`, all 4 independently Tech Lead `APPROVED`; `socket.io@4.8.4` multiplayer/chat/revocation/DND + `livekit-server-sdk@2.20.1` spatial voice/screen share + Human–AI consultation, `AC-09/10`, `SEC-11/17`) |
 | 08 | DONE | `P08-01..04` DONE (all 4 independently Tech Lead `APPROVED`; selective sync + single authority + X25519 E2EE relay + revocation/offline + 3 modes/Dev CLI/Compose/`REC-09` backup-restore/licensing, `AC-11/12/13`, `REC-06/09/11`, `SEC-13`; 11/11 PASS) |
-| 09 | IN_PROGRESS | `P09-01/03` DONE (`AC-01..15` + 10-user Socket.IO + `PERF-01..09`/`REC-09` 3-repetition benchmarks; live Docker 29.4.3 `31/31` suites verified; Tech Lead `APPROVED`; only `P09-02` remaining) |
+| 09 | DONE | `P09-01/03/02` DONE (all 3 independently Tech Lead `APPROVED`; `AC-01..15`, `PERF-01..09`, `REC-09`; live Docker 29.4.3 **31/31 suites / 89/89 tests PASS**; final handoff in `docs/RELEASE_HANDOFF_MVP.md`; **36/36 MVP tasks DONE**) |
 
 ## Current blockers / unresolved prerequisites
 - Phase 00 foundation blockers resolved on Windows 11 x64 (`15.71 GiB` RAM, Node `v26.1.0`, Bun `1.4.5`, Docker `29.4.3`).
@@ -621,4 +621,22 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `bun run test:governance` -> exit `0` (35/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
 - Explicit pre-production limitations: 30-minute candidate soak (`PERF-04`) and live external cloud/AI provider production latency are not run in automated CI and remain scheduled for Owner-approved pre-production staging.
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected `p09-03-performance-recovery.integration.test.ts` and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (35/36 tasks DONE). Next task: **`P09-02` (Final integrated review and MVP release handoff — final task 36/36!)**.
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected `p09-03-performance-recovery.integration.test.ts` and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors). Status: `DONE` (35/36 tasks DONE). Committed on `main` at `232fbaf966e8398c61405216444f268d7cbb91af`.
+
+## Session 2026-12-07 (37) — P09-02 Final Integrated Review & MVP Release Handoff (DONE — 36/36)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P09-02`, branch `main`, base commit `232fbaf966e8398c61405216444f268d7cbb91af`.
+- Actual scope & Decision IDs: Created `docs/RELEASE_HANDOFF_MVP.md` (complete MVP Release Handoff & Integrated Verification Manifest covering revision, lockfile digest, dependency hygiene, Phase 00–09 acceptance coverage, runnable commands & Compose profile, `REC-09`/`REC-11` backup/restore/rollback, honest pre-production limitations, and mandatory Owner release gate) and executed a full clean integrated verification pass across the entire repository on live Docker Engine 29.4.3. Decisions: `019 052 059 060 061 065 070`.
+- Lockfile digest (`bun.lock` SHA-256): `09992E095E0773A5AA9374A534A526E48FBA59240CC3F3ED2EEA6773776F4CFE` (`"trustedDependencies": []`, zero new dependencies).
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`, Docker Engine `29.4.3`):
+  - `bun install --frozen-lockfile` -> exit `0` (`Checked 611 installs across 690 packages (no changes)`)
+  - `bun run build` -> exit `0` (`7/7` packages)
+  - `bun run --cwd apps/web build:next` -> exit `0` (Next.js 16.5.0 Turbopack production build, `3/3` static pages)
+  - `bun run typecheck` -> exit `0` (`11/11` Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 125 files 0 warnings + ESLint boundary checks passed)
+  - `bun run test` -> exit `0` (`2/2` suites, `6/6` unit tests)
+  - `bun run validate:contracts` -> exit `0` (Redocly OpenAPI 3.1 + AsyncAPI 3.0 + zero drift)
+  - `bun run test:ci-gates` -> exit `0` (`8/8` negative & governance gates)
+  - `bun run test:integration` (live Docker Engine `29.4.3`) -> exit `0` (**`31/31` test suites, `89/89` tests PASS in `53.23s`**, 0 failures, 0 skipped)
+  - `bun run test:governance` -> exit `0` (**`36/36` tasks DONE verified with per-task independent review evidence**)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected `docs/RELEASE_HANDOFF_MVP.md`, `tasks/PHASE_09.md`, `validation/dependency-matrix.csv`, and `PROGRESS.md` and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors) for `P09-02`, Phase 09 exit, and MVP Release Candidate Handoff (`36/36`). Status: **ALL 10 PHASES / 36 OF 36 TASKS DONE**. Awaiting explicit Owner authorization before `git push` or production deployment.
