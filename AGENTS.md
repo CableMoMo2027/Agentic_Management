@@ -32,3 +32,41 @@ Use PROGRESS.md template. A session restart must revalidate working tree, curren
 - Defense-in-depth, STRIDE/AI threat model, scoped sandbox, fail closed, adaptive resource scheduling and actual monitoring. No unauthorized provider fallback.
 - Bound retries across layers, preserve user edits, verify stop and reconcile uncertain effects; never weaken tests/security.
 - Record all actual evidence, remaining budget, checkpoint, uncertainty and next safe action in PROGRESS. Distinguish proposed and verified results.
+
+## T4 Operating Layer (Agent-Primary Standard)
+
+### Standing default: `using-t4`
+- **`using-t4` is a standing default for every session**, not a one-time pointer. Re-route through `using-t4` **at every phase boundary**: after writing code → `simplify`; before merge → `code-review` + `scrutinize` (or OpenCode review when `requireOpenCodeReview` is enabled); touched auth/secrets/sandbox/trust boundaries → `security-review`; done → `verify`. **A check at task start does not discharge a later trigger.**
+- Load `karpathy-guidelines` at session start and `t4-bro` for all developer-facing prose (plain Thai, exact English identifiers).
+- At session end, report any skill rule that did not hold as a `skill-feedback` issue on `xenodeve/xeno-skills` (`--repo xenodeve/xeno-skills`, search `--state all` first and comment instead of duplicating).
+
+### Session-start read protocol
+1. `Obsidian-Agentic_Management/Home.md` — skim the index; open only notes the task touches.
+2. `docs/OPEN-WORK-LEDGER.md` — consolidated open work (GitHub-tracked and MD-only `🔴 UNTRACKED`).
+3. The relevant GitHub issue(s) via `gh issue view <n> --comments` (`CableMoMo2027/Agentic_Management`).
+4. `MASTER_PLAN.md`, `PROGRESS.md`, and `DONE.md` as needed for baseline decisions and recent shipped history.
+
+### Repository layout & commands
+- Monorepo (Bun Workspaces + Turborepo local cache, Node.js LTS runtime): `apps/{web,api,runner}`, `packages/{config,contracts,database,observability}`, `contracts/`, `database/`, `infra/`, `scripts/`, `tests/`, `validation/`.
+- Fast verify (synced with `.claude/t4.json` `"verify"` and `.github/workflows/t4-verify.yml`): `npm run build && npm run lint && npm run typecheck && npm run test`
+- Full / integration checks: `npm run validate:contracts`, `npm run test:ci-gates`, `npm run test:integration` (requires Docker), `npm run validate:docs`.
+
+### Writing & tracker conventions
+- **GitHub tracker (`CableMoMo2027/Agentic_Management`):** Issue bodies, PRD bodies, and PR descriptions are **bilingual** (English + full Thai mirror, never a shortened summary). Identifiers, file paths, commands, and checkboxes stay English.
+- **Governed docs:** Wrap bilingual bodies in `<!-- lang:en -->…<!-- lang:end -->` and `<!-- lang:th -->…<!-- lang:end -->`.
+- **Chat, reports, status updates:** Single-language Thai (`t4-bro`); code, commit messages, and inline comments stay English.
+- **Hard ordering:** PRD → issues → PR. Never open a PR without a referenced issue.
+
+### Agent workflow docs
+- `docs/agents/workflow.md` — development pipeline, auto-triggered skills, OpenCode reviewer, and merge gate policy (`t4-opencode-gate`).
+- `docs/agents/issue-tracker.md` — GitHub tracker commands and bilingual body conventions.
+- `docs/agents/triage-labels.md` — triage roles, component/type/severity labels.
+- `docs/agents/domain.md` — how to consume domain context (`CONTEXT.md`, `UBIQUITOUS_LANGUAGE.md`, `docs/adr/`).
+- `docs/agents/opencode-setup.md` — OpenCode Go automation setup and admin checklist.
+
+### Companion ecosystems & delegation status
+- **superpowers:** installed (`using-superpowers`).
+- **9arm:** installed (`debug-mantra`, `scrutinize`, `post-mortem`, `qwen-agent`).
+- **matt pocock:** `grilling` installed; developer-invoked skills (`/setup-matt-pocock-skills`, `/to-prd`, `/to-issues`) are run by the developer when needed.
+- **`clink` / `clink-masteragent`:** not wired in this repo's default config (`clink` MCP not configured in workspace).
+

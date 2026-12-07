@@ -1,0 +1,27 @@
+{
+  "t4": true,
+  "verify": "npm run build && npm run lint && npm run typecheck && npm run test",
+  "autoMerge": false,
+  "requireGreenCI": false,
+  "note": "Marker that flags this as a T4 repo — the hooks fire only when this file is present. `verify` is synced with .github/workflows/t4-verify.yml.",
+  "requireOpenCodeReview": false,
+  "opencodeBotLogin": "opencode-agent[bot]",
+  "opencodeMaxRounds": 5,
+  "riskPaths": [
+    ".github/workflows/**",
+    ".github/actions/**",
+    ".github/opencode/**",
+    ".opencode/**",
+    ".claude/**",
+    ".githooks/**",
+    "**/.env*",
+    "apps/runner/src/policy-broker.ts",
+    "apps/runner/src/egress-gateway.ts",
+    "apps/runner/src/docker-sandbox.ts",
+    "apps/runner/src/device-trust.ts",
+    "apps/api/src/cloud-admission.ts",
+    "packages/database/src/migrations/**",
+    "packages/observability/**"
+  ],
+  "opencodeNote": "Read by .claude/hooks/t4-opencode-gate. Keep requireOpenCodeReview false until the first opencode-agent[bot] review posts on the bootstrap PR, then enable in a follow-up PR."
+}
