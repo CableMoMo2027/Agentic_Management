@@ -1,12 +1,14 @@
 # Phase 07 — Human Virtual Office
 
-**Status:** NOT_STARTED. Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
+**Status:** IN_PROGRESS (`P07-01` DONE; `P07-02..04` NOT_STARTED). Proposed vertical-slice task pack, not a fixed schedule. Read AGENTS.md and relevant domain docs; all dependencies must pass before dependent work begins. Each task needs actual QA evidence, Tech Lead review of changed code when applicable, and required approvals.
 
 ## P07-01 — Invitation and multiplayer slice
 
-- Status: NOT_STARTED
+- Status: DONE
 - Dependencies: P01-03 P05-01
 - Decisions: 004-B 009 020 021 026 027 028 031 039 043 057 064 068
+- Independent Tech Lead Review: APPROVED (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author; 0 blockers, 0 majors)
+- Evidence: `apps/api/src/virtual-office-gateway.ts`, `apps/web/src/office/multiplayer-client.ts`, `tests/integration/p07-01-virtual-office-multiplayer.integration.test.ts` (`socket.io@4.8.4` & `socket.io-client@4.8.4` exact pins, `bun.lock` SHA-256 `1671A2E43F23D750E823BB3146D917BFF6770C9D4A0F7C3781D5C16A9096043B`; two-user invite/join, 0 per-frame DB writes, 0 React churn, invalid invite/socket/OOB/blocked/teleport denied, truthful host offline & reconnect snapshot; 3/3 PASS in 74ms; Next.js 16.5.0 build PASS)
 - Relevant specifications: [PRD](../docs/product/PRD.md), [MVP_SCOPE](../docs/product/MVP_SCOPE.md), [USER_STORIES](../docs/product/USER_STORIES.md), [USER_FLOWS](../docs/product/USER_FLOWS.md), [SYSTEM_ARCHITECTURE](../docs/architecture/SYSTEM_ARCHITECTURE.md), [TECH_STACK](../docs/architecture/TECH_STACK.md), [DATABASE_DESIGN](../docs/architecture/DATABASE_DESIGN.md), [API_CONTRACTS](../docs/architecture/API_CONTRACTS.md), [EVENT_PROTOCOL](../docs/architecture/EVENT_PROTOCOL.md), [DESIGN](../docs/design/DESIGN.md), [DESIGN_SYSTEM](../docs/design/DESIGN_SYSTEM.md), [PIXEL_ART_GUIDELINES](../docs/design/PIXEL_ART_GUIDELINES.md), [VIRTUAL_OFFICE](../docs/design/VIRTUAL_OFFICE.md), [SECURITY](../docs/security/SECURITY.md), [PERMISSION_MATRIX](../docs/security/PERMISSION_MATRIX.md), [TESTING_STRATEGY](../docs/development/TESTING_STRATEGY.md), [ACCEPTANCE_CRITERIA](../docs/development/ACCEPTANCE_CRITERIA.md), [DEPLOYMENT](../docs/development/DEPLOYMENT.md), [EVENT_PROTOCOL](../docs/specifications/EVENT_PROTOCOL.md), [PERFORMANCE_BUDGET](../docs/specifications/PERFORMANCE_BUDGET.md)
 
 **Implementation scope:** Build office templates, invite/admission, host authority, avatar/presence, Socket.IO movement and validation, reconnect snapshot.

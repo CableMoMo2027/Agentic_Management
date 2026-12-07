@@ -1,6 +1,6 @@
 # Progress and session handoff
 
-Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`P06-01..04` all independently Tech Lead `APPROVED`; 5 native providers + 4 CLI adapters certified under `SB-06`/`SEC-09`/`REC-08`/`PERF-07`; **25/36 tasks DONE**; next: `P07-01` Human Virtual Office).
+Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed; **Phase 00 DONE** (`b766282`), **Phase 01 DONE** (`14c0fa2`), **Phase 02 DONE** (`ec41fda`), **Phase 03 DONE** (`854c7f3`), **Phase 04 DONE** (`2ae999c`), **Phase 05 DONE** (`f332681`), **Phase 06 DONE** (`aca5b52`), **Phase 07 IN_PROGRESS (`P07-01` DONE — 26/36 tasks DONE)** (`socket.io@4.8.4` multiplayer & invite slice independently Tech Lead `APPROVED`; next: `P07-02` Chat, presence, notifications & revocation).
 
 | Phase | Status | Evidence |
 |---|---|---|
@@ -10,8 +10,8 @@ Baseline date: 2026-12-03 (V2.3 hardened 2026-12-06). Decisions 76/76 confirmed;
 | 03 | DONE | `P03-01..04` DONE (`854c7f3`, all 4 independently Tech Lead `APPROVED`; `AC-01/02/03`, `SEC-02/05/07/10/12`, `REC-04/05`, `PERF-08` PASS) |
 | 04 | DONE | `P04-01..03` DONE (`2ae999c`, all 3 independently Tech Lead `APPROVED`; Next.js 16.5.0 + Monaco + xterm.js + `node-pty` + `SEC-16`/`PERF-09` PASS) |
 | 05 | DONE | `P05-01..02` DONE (`f332681`, both independently Tech Lead `APPROVED`; `phaser@4.2.1`, isolated frame store, Project-Original-MIT assets, `PERF-05` adaptive 60/30 FPS + offscreen pause, truthful runner projection & stale event resync) |
-| 06 | DONE | `P06-01..04` DONE (all 4 independently Tech Lead `APPROVED`; 5 native providers + 4 CLI adapters certified under `SB-06`/`SEC-09`/`REC-08`/`PERF-07`; 8/8 non-Docker suites / 27/27 tests PASS) |
-| 07 | NOT_STARTED | None |
+| 06 | DONE | `P06-01..04` DONE (`aca5b52`, all 4 independently Tech Lead `APPROVED`; 5 native providers + 4 CLI adapters certified under `SB-06`/`SEC-09`/`REC-08`/`PERF-07`) |
+| 07 | IN_PROGRESS | `P07-01` DONE (`socket.io@4.8.4` / `socket.io-client@4.8.4` invite, host authority, transient movement with 0 per-frame DB writes, reconnect snapshot; 3/3 PASS) |
 | 08 | NOT_STARTED | None |
 | 09 | NOT_STARTED | None |
 
@@ -459,4 +459,22 @@ Additional session fields: workflow version, runner epoch, command IDs/effect re
   - `bun run test:governance` -> exit `0` (25/36 tasks DONE verified)
   - `uv run validation/validate_documents.py` -> exit `0`
   - **Not run / limitations:** Docker/Postgres integration suites were NOT RUN while Docker Desktop was stopped (zero DB/Docker files modified in Phase 06; re-run full regression when Docker Desktop is active); live external third-party provider API calls require opt-in Owner BYOK keys.
-- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P06-04` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors; **Phase 06 Exit Confirmed**). Status: `DONE` (**Phase 06 DONE**, 25/36 tasks DONE). Next task: `P07-01` (Phase 07 — Human Virtual Office invitation & multiplayer slice).
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P06-04` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors, 0 minors; **Phase 06 Exit Confirmed**). Status: `DONE` (**Phase 06 DONE**, 25/36 tasks DONE). Committed on `main` at `aca5b5242e31d6c7adadc7c7495252ba26f7e9b8` and pushed to `origin/main` after Owner authorization.
+
+## Session 2026-12-07 (27) — P07-01 Virtual Office Invitation & Multiplayer Slice (DONE)
+- Session/date, actor, task ID, branch/worktree, base/current commit: 2026-12-07 (Asia/Bangkok), Antigravity coding agent, `P07-01`, branch `main`, base commit `aca5b5242e31d6c7adadc7c7495252ba26f7e9b8`.
+- Actual scope & Decision IDs: Installed exact-pinned `socket.io@4.8.4` (`apps/api`) and `socket.io-client@4.8.4` (`apps/web`, `trustedDependencies: []`, 0 new postinstall scripts); implemented `apps/api/src/virtual-office-gateway.ts` (`OFFICE_TEMPLATES`, `VirtualOfficeAuthority` with host-only invites/revocation, `grantsEngineeringAccess: false`, single-host authority with truthful `hostOnline` status, in-memory movement validation rejecting OOB/blocked/teleport moves with 0 per-frame DB writes, and `startVirtualOfficeRealtimeServer` Socket.IO gateway) and `apps/web/src/office/multiplayer-client.ts` (syncing positions directly into isolated `OfficeFrameStateStore` with 0 React churn); verified in `tests/integration/p07-01-virtual-office-multiplayer.integration.test.ts`; updated `validation/dependency-matrix.csv` (row 4). Decisions: `004-B 009 020 021 026 027 028 031 039 043 057 064 068`.
+- Lockfile digest (`bun.lock` SHA-256): `1671A2E43F23D750E823BB3146D917BFF6770C9D4A0F7C3781D5C16A9096043B`.
+- Commands & exit codes (Windows 11 x64, Node `v26.1.0`, Bun `1.4.5`):
+  - `bun add --cwd apps/api --exact socket.io` & `bun add --cwd apps/web --exact socket.io-client` -> exit `0` (`4.8.4`, 0 new postinstall scripts)
+  - `bun run build` -> exit `0` (7/7 packages)
+  - `bun run --cwd apps/web build:next` -> exit `0` (Next.js 16.5.0 compiled in 367ms, static prerender 3/3 in 176ms)
+  - `bun run typecheck` -> exit `0` (11/11 Turbo tasks + `tsconfig.tests.json`)
+  - `bun run lint` -> exit `0` (Biome 109 files 0 warnings + ESLint boundary checks passed)
+  - `bun run test` -> exit `0` (6/6 unit tests)
+  - `bun run validate:contracts` -> exit `0`
+  - `bun run test:ci-gates` -> exit `0` (8/8 negative & governance gates)
+  - `node ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/p07-01-virtual-office-multiplayer.integration.test.ts` -> exit `0` (3/3 PASS in 74ms)
+  - `bun run test:governance` -> exit `0` (26/36 tasks DONE verified)
+  - `uv run validation/validate_documents.py` -> exit `0`
+- QA findings / Tech Lead review: Independent Tech Lead Reviewer (`c5da405c-7e03-4acf-8f13-313fd2f8f08c`, distinct from author) inspected all `P07-01` files and evidence and issued `VERDICT: APPROVED` (0 blockers, 0 majors; MINOR-1 `Number.isFinite` guard & MINOR-2 active socket disconnect on revoke tracked for `P07-02`). Status: `DONE` (26/36 tasks DONE). Next task: `P07-02` (Chat, presence, notifications, revocation & DND).

@@ -77,6 +77,13 @@ export {
   type OfficeFrameTelemetry,
 } from './office/frame-state.js';
 export {
+  connectOfficeMultiplayerClient,
+  type MultiplayerMoveAck,
+  type MultiplayerParticipant,
+  type MultiplayerSnapshot,
+  type OfficeMultiplayerClient,
+} from './office/multiplayer-client.js';
+export {
   AdaptiveRenderBudgetController,
   type AdaptiveRenderOptions,
   type AdaptiveRenderReport,

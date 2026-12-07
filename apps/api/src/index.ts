@@ -17,6 +17,22 @@ export {
   signAccountLinkChallenge,
 } from './cloud-admission.js';
 export { ProblemException, ProblemExceptionFilter } from './problem.js';
+export {
+  type MoveValidationResult,
+  OFFICE_TEMPLATES,
+  type OfficeInviteRecord,
+  type OfficeMemberRecord,
+  type OfficeMemberRole,
+  type OfficeParticipantPosition,
+  type OfficePresenceState,
+  type OfficeRoomSnapshot,
+  type OfficeTemplateId,
+  type OfficeTemplateSpec,
+  type OfficeTemplateZone,
+  type RunningVirtualOfficeServer,
+  startVirtualOfficeRealtimeServer,
+  VirtualOfficeAuthority,
+} from './virtual-office-gateway.js';
 
 export function describeApiRuntime() {
   const env = parseServerEnv(process.env);
