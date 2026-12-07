@@ -1,0 +1,5 @@
+# Shell hooks, git guards, and OpenCode scripts run under bash/sh — keep LF on Windows.
+.claude/hooks/*             text eol=lf
+.githooks/*                 text eol=lf
+.github/opencode/*.sh       text eol=lf
+.github/actions/opencode-run/* text eol=lf
