@@ -1,6 +1,7 @@
 {
   "name": "agentic-management",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "version": "0.0.1-scaffold",
   "packageManager": "bun@1.4.5",

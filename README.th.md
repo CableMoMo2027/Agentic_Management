@@ -119,3 +119,12 @@ repo นี้ใช้มาตรฐาน **T4 Agent-Primary Operating Standa
 - **เอกสารการทำงานของ Agent:** [AGENTS.md](AGENTS.md) · [Workflow & OpenCode policy](docs/agents/workflow.md) · [คู่มือตั้งค่า OpenCode](docs/agents/opencode-setup.md) · [Issue tracker](docs/agents/issue-tracker.md) · [Triage labels](docs/agents/triage-labels.md)
 - **ชั้นความจำและประวัติงาน:** [Team Memory Vault](Obsidian-Agentic_Management/Home.md) · [Open Work Ledger](docs/OPEN-WORK-LEDGER.md) · [DONE.md](DONE.md) · [PROGRESS.md](PROGRESS.md) · [CHANGELOG.md](CHANGELOG.md)
 - **สเปก, สัญญา API และการตรวจสอบ:** [V2.0 Technical Specifications](MASTER_PLAN.md#v20-technical-specifications) · [Contracts](contracts/README.md) · [Database](database/README.md) · [Acceptance Tests](validation/ACCEPTANCE_TESTS.md) · [Tasks (เสร็จแล้ว 36/36)](tasks/README.md) · [Roadmap](docs/development/ROADMAP.md) · [Traceability](docs/decisions/TRACEABILITY.md)
+
+---
+
+## สัญญาอนุญาต (License)
+
+Copyright © 2026 `CableMoMo2027`
+
+เผยแพร่ภายใต้ **[PolyForm Noncommercial License 1.0.0](LICENSE)** (`PolyForm-Noncommercial-1.0.0`) อนุญาตให้นำไปใช้งานส่วนตัว ศึกษา และแก้ไขเพื่อวัตถุประสงค์ที่ไม่ใช่เชิงพาณิชย์ได้ฟรี **ห้ามนำไปใช้เชิงพาณิชย์ทุกกรณี (รวมถึงการเก็บเงิน การขายต่อ หรือการเปิดให้บริการแบบ SaaS) ยกเว้นได้รับอนุญาตหรือซื้อสิทธิ์เชิงพาณิชย์จาก Owner (`CableMoMo2027`) โดยตรง**
+
