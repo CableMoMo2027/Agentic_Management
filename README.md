@@ -119,3 +119,12 @@ Before cloud/multi-user production deployment, the following Tier 3 items remain
 - **Agent operating docs:** [AGENTS.md](AGENTS.md) · [Workflow & OpenCode policy](docs/agents/workflow.md) · [OpenCode setup guide](docs/agents/opencode-setup.md) · [Issue tracker](docs/agents/issue-tracker.md) · [Triage labels](docs/agents/triage-labels.md)
 - **Durable memory & history:** [Team Memory Vault](Obsidian-Agentic_Management/Home.md) · [Open Work Ledger](docs/OPEN-WORK-LEDGER.md) · [DONE.md](DONE.md) · [PROGRESS.md](PROGRESS.md) · [CHANGELOG.md](CHANGELOG.md)
 - **Specs, contracts & validation:** [V2.0 Technical Specifications](MASTER_PLAN.md#v20-technical-specifications) · [Contracts](contracts/README.md) · [Database](database/README.md) · [Acceptance Tests](validation/ACCEPTANCE_TESTS.md) · [Tasks (36/36 DONE)](tasks/README.md) · [Roadmap](docs/development/ROADMAP.md) · [Traceability](docs/decisions/TRACEABILITY.md)
+
+---
+
+## License
+
+Copyright © 2026 `CableMoMo2027`.
+
+Licensed under the **[PolyForm Noncommercial License 1.0.0](LICENSE)** (`PolyForm-Noncommercial-1.0.0`). You may use, study, and modify this software for personal or noncommercial purposes. **Any commercial use — including charging money, reselling, or operating a commercial hosted service — is prohibited without a separate commercial license from the Owner (`CableMoMo2027`).**
+
