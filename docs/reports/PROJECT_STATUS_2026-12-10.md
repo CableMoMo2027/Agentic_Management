@@ -75,6 +75,10 @@ Agentic Management เป็นพื้นที่ทำงานสำหร�
 
 หลักฐานก่อนบันทึก candidate รอบนี้มี PI-08 integration ผ่าน 111 เคสและ Edge ผ่าน 10 เคส รอบแรกของ PI-09 แบบสอง workers ผ่าน 109 จาก 111 เคส โดย Core fixture ขาดข้อมูล principal และ local launcher หมดเวลา หลังแก้ fixture แล้วรันสอง suite ที่เกี่ยวข้องซ้ำแบบลำดับเดียวได้ 13 เคสผ่าน ดูผลตรวจของ commit รอบปัจจุบันในบันทึกท้าย `PROGRESS.md` [บันทึกการตรวจสอบ](../../PROGRESS.md)
 
+**ผลตรวจ checkpoint `068f3d1`** Build จาก checkout ใหม่และ lint ผ่าน ชุด unit tests ผ่าน 7 เคส, Edge ผ่าน 10 เคส และ integration ที่รันตามลำดับผ่านครบ **35 suites และ 111 เคส** [บันทึกการ push และวิธีตรวจ](../../PROGRESS.md#session-2026-12-10---pi-01-to-pi-09-publication-checkpoint)
+
+ตัวตรวจ OpenAPI และ AsyncAPI มาตรฐานผ่านและ generated types ตรงกับสัญญา API ส่วน `validation/validate_documents.py` ยังตรวจพารามิเตอร์ระดับเส้นทางไม่ครบ และเมื่อนำพารามิเตอร์ระดับเส้นทางมาคิดด้วย กฎภายในยังหาการประกาศ `Idempotency-Key` ของ `bindLocalRepository` และ `decideLocalApproval` ไม่พบ งานตรวจรับถัดไปควรยืนยันสัญญาการส่งคำขอซ้ำของสองเส้นทางนี้ควบคู่กับการแก้ตัวตรวจ [ตัวตรวจเอกสาร](../../validation/validate_documents.py) · [OpenAPI](../../contracts/openapi.yaml)
+
 ## 7. งานที่เหลือตาม Roadmap
 
 | PI | งานที่ต้องทำต่อ | หลักฐานที่ต้องได้ |
