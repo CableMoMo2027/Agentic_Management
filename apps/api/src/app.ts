@@ -31,6 +31,7 @@ export interface CreateApiAppOptions {
   readonly db: EngDatabase;
   readonly auth: JwtAuthConfig;
   readonly logger?: Logger;
+  readonly checkReadiness?: () => Promise<void>;
   readonly officeAuthority?: VirtualOfficeAuthority;
   readonly officeCollaboration?: VirtualOfficeCollaborationService;
   readonly spatialMedia?: SpatialMediaController | null;
@@ -85,6 +86,29 @@ export async function createApiApp(options: CreateApiAppOptions): Promise<NestFa
     logger: false,
   });
   app.useGlobalFilters(new ProblemExceptionFilter());
+  if (options.checkReadiness) {
+    const checkReadiness = options.checkReadiness;
+    app
+      .getHttpAdapter()
+      .getInstance()
+      .get('/v1/healthz', async (_request, reply) => {
+        reply.header('cache-control', 'no-store');
+        try {
+          await checkReadiness();
+          return { status: 'ok', service: 'agentic-core-api' };
+        } catch {
+          return reply.code(503).type('application/problem+json').send({
+            type: 'urn:agentic:problem:api-unavailable',
+            title: 'Core API database is unavailable',
+            status: 503,
+            category: 'transient',
+            code: 'CORE_API_UNAVAILABLE',
+            correlationId: crypto.randomUUID(),
+            retriable: true,
+          });
+        }
+      });
+  }
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   return app;

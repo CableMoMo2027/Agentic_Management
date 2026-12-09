@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool, type PoolConfig } from 'pg';
 import { collabTables } from './schema/collab.js';
-import { engTables } from './schema/eng.js';
+import { engTables, principals, projectMembers } from './schema/eng.js';
 
 export interface DbActorContext {
   readonly principalId: string;
@@ -31,6 +31,20 @@ export function createCollabDb(pool: Pool): CollabDatabase {
   return drizzle(pool, { schema: collabTables });
 }
 
+/** Project approval authority for the current transaction actor, independent of Office membership. */
+export function canDecideProjectApproval(projectId: string) {
+  return sql<boolean>`exists (
+    select 1 from ${principals}
+    where ${principals.id} = eng.current_principal_id() and ${principals.actorKind} = 'human'
+  ) and (
+    eng.is_project_workspace_owner(${projectId}::uuid) or exists (
+      select 1 from ${projectMembers} where ${projectMembers.projectId} = ${projectId}::uuid
+        and ${projectMembers.principalId} = eng.current_principal_id()
+        and ${projectMembers.revokedAt} is null and ${projectMembers.permission} in ('owner', 'approver')
+    )
+  )`;
+}
+
 /**
  * Transaction-scoped RLS actor context for local `eng` authority (PgBouncer/Supavisor pooling safe):
  * - NEVER uses session-level SET.
@@ -38,7 +52,7 @@ export function createCollabDb(pool: Pool): CollabDatabase {
  *   with `set_config(..., true)` (`SET LOCAL`), which resets automatically on COMMIT/ROLLBACK.
  */
 export async function withActorTransaction<T>(
-  db: EngDatabase,
+  db: EngDatabase | EngTransaction,
   actor: DbActorContext,
   fn: (tx: EngTransaction) => Promise<T>,
 ): Promise<T> {

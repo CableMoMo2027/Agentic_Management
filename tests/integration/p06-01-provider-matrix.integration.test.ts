@@ -9,13 +9,22 @@ import {
   RunnerProblemError,
   redactProviderSecrets,
 } from '../../apps/runner/src/index.js';
+import { proposeLocalModelEdit } from '../../apps/runner/src/local-node-model.js';
 
 interface TestProviderServer {
   readonly server: http.Server;
   readonly baseUrl: string;
   readonly seenHeaders: Array<Record<string, string | string[] | undefined>>;
   readonly seenUrls: string[];
-  mode: 'ok' | 'auth_fail' | 'outage' | 'slow' | 'no_usage';
+  mode:
+    | 'ok'
+    | 'auth_fail'
+    | 'outage'
+    | 'slow'
+    | 'no_usage'
+    | 'redirect'
+    | 'rate_limit'
+    | 'malformed_tool';
 }
 
 async function startProviderMockServer(kind: NativeProviderKind): Promise<TestProviderServer> {
@@ -32,6 +41,16 @@ async function startProviderMockServer(kind: NativeProviderKind): Promise<TestPr
 
     if (state.mode === 'slow') {
       await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+    if (state.mode === 'redirect' && !url.endsWith('/redirect-target')) {
+      res.writeHead(307, { location: '/redirect-target' });
+      res.end();
+      return;
+    }
+    if (state.mode === 'rate_limit') {
+      res.writeHead(429, { 'retry-after': '30' });
+      res.end();
+      return;
     }
 
     if (state.mode === 'auth_fail') {
@@ -60,11 +79,14 @@ async function startProviderMockServer(kind: NativeProviderKind): Promise<TestPr
       return;
     }
 
-    const toolPayload = JSON.stringify({
-      tool: 'read_file',
-      path: 'README.md',
-      providerEcho: kind,
-    });
+    const toolPayload =
+      state.mode === 'malformed_tool'
+        ? 'not valid JSON'
+        : JSON.stringify({
+            tool: 'read_file',
+            path: 'README.md',
+            providerEcho: kind,
+          });
 
     res.writeHead(200, { 'content-type': 'application/json' });
     if (kind === 'anthropic') {
@@ -256,6 +278,87 @@ describe('P06-01: Complete native 5-provider matrix, BYOK redaction, REC-08 & PE
     expect(anthropicRow?.dataProcessingLocation).toBe('remote');
 
     getServer('local-openai-compatible').mode = 'ok';
+  });
+
+  it('blocks provider redirects and reports deadline and rate-limit failures without retry', async () => {
+    const server = getServer('local-openai-compatible');
+    const client = createNativeProviderClient({
+      config: {
+        provider: 'local-openai-compatible',
+        baseUrl: server.baseUrl,
+        defaultModelId: 'local-model',
+        maxRetries: 0,
+        requestTimeoutMs: 150,
+        directLoopback: true,
+      },
+      policy: { authorizedProviders: ['local-openai-compatible'], localOnly: true },
+    });
+    const input = {
+      systemPrompt: 'system',
+      messages: [{ role: 'user' as const, content: 'bounded test task' }],
+    };
+    try {
+      server.mode = 'redirect';
+      await expect(client.invokeTurn(input)).rejects.toMatchObject({
+        problem: { code: 'PROVIDER_REDIRECT_DENIED' },
+      });
+      expect(server.seenUrls).not.toContain('/redirect-target');
+      server.mode = 'slow';
+      await expect(client.invokeTurn(input)).rejects.toMatchObject({
+        problem: { code: 'PROVIDER_TIMEOUT' },
+      });
+      const cancellation = new AbortController();
+      setTimeout(() => cancellation.abort(), 20);
+      await expect(
+        client.invokeTurn({ ...input, signal: cancellation.signal }),
+      ).rejects.toMatchObject({
+        problem: { code: 'RUN_CANCELLED' },
+      });
+      server.mode = 'rate_limit';
+      await expect(client.invokeTurn(input)).rejects.toMatchObject({
+        problem: { code: 'PROVIDER_RATE_LIMITED', status: 429 },
+      });
+    } finally {
+      server.mode = 'ok';
+    }
+  });
+
+  it('preserves measured usage when the bounded browser path rejects a model edit', async () => {
+    const server = getServer('local-openai-compatible');
+    const propose = () =>
+      proposeLocalModelEdit(
+        {
+          verifiedOfflineInference: true,
+          baseUrl: server.baseUrl,
+          modelId: 'local-model',
+          nodeImage: `node@sha256:${'a'.repeat(64)}`,
+        },
+        { sourceFile: 'math.mjs', testFile: 'math.test.mjs' },
+        'Fix the arithmetic function',
+        'export function add(a, b) { return a - b; }',
+        new AbortController().signal,
+      );
+    expect(await propose()).toMatchObject({
+      content: null,
+      evidence: {
+        totalTokens: 150,
+        estimatedCostUsd: null,
+        failureCode: 'MODEL_EDIT_SCOPE_DENIED',
+      },
+    });
+    server.mode = 'malformed_tool';
+    try {
+      expect(await propose()).toMatchObject({
+        content: null,
+        evidence: {
+          totalTokens: 150,
+          estimatedCostUsd: null,
+          failureCode: 'INVALID_TOOL_CALL_JSON',
+        },
+      });
+    } finally {
+      server.mode = 'ok';
+    }
   });
 
   it('enforces REC-08: invalid key redaction, outage no-silent-fallback, explicit fallback, and cost budget stop', async () => {

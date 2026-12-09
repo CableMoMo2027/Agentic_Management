@@ -9,21 +9,24 @@ import {
   writeSync,
 } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { IdempotencyKeySchema } from '@agentic-management/contracts';
+import { IdempotencyKeySchema, LocalApprovalInboxSchema } from '@agentic-management/contracts';
 import {
   agents,
   and,
   approvals,
   auditEvents,
+  canDecideProjectApproval,
   checkpoints,
   commandJournal,
   type DbActorContext,
   deliveries,
   desc,
+  devices,
   type EngDatabase,
   type EngTransaction,
   eq,
   evidence,
+  isNull,
   lt,
   principals,
   reviews,
@@ -157,6 +160,53 @@ export interface HumanApprovalRecord {
   readonly state: 'pending' | 'approved' | 'rejected' | 'expired' | 'revoked';
   readonly expiresAt: string;
   readonly createdAt: string;
+}
+
+function approvalRecord(row: typeof approvals.$inferSelect): HumanApprovalRecord {
+  return {
+    ...row,
+    state: row.state as HumanApprovalRecord['state'],
+    expiresAt: row.expiresAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export async function listLocalApprovalInbox(
+  db: EngDatabase,
+  actor: DbActorContext,
+  projectId: string,
+  approvalId?: string,
+) {
+  return withActorTransaction(db, actor, async (tx) => {
+    const current = sql<boolean>`${approvals.state} = 'pending' and ${approvals.expiresAt} > statement_timestamp()
+      and ${approvals.revision} = ${tasks.revision} and not ${tasks.cancelIntent}
+      and ${tasks.state} not in ('cancelled', 'cancel_requested')`;
+    const rows = await tx
+      .select({
+        row: approvals,
+        actionable: sql<boolean>`${current} and (${canDecideProjectApproval(projectId)})`,
+      })
+      .from(approvals)
+      .innerJoin(
+        tasks,
+        and(eq(tasks.id, approvals.taskId), eq(tasks.projectId, approvals.projectId)),
+      )
+      .where(
+        and(
+          eq(approvals.projectId, projectId),
+          approvalId ? eq(approvals.id, approvalId) : current,
+        ),
+      )
+      .orderBy(approvals.expiresAt, approvals.id)
+      .limit(101);
+    return LocalApprovalInboxSchema.parse({
+      items: rows.slice(0, 100).map(({ row, actionable }) => ({
+        ...approvalRecord(row),
+        actionable,
+      })),
+      hasMore: rows.length > 100,
+    });
+  });
 }
 
 export interface DeliveryRecord {
@@ -1726,6 +1776,9 @@ export async function decideHumanApproval(
     readonly approvalId: string;
     readonly expectedActionDigest: string;
     readonly decision: 'approved' | 'rejected';
+    readonly expectedTaskId?: string;
+    readonly expectedRevision?: number;
+    readonly device?: { readonly id: string; readonly expiresAtSeconds: number };
   },
 ): Promise<HumanApprovalRecord> {
   assertUuid(input.projectId, 'projectId');
@@ -1749,10 +1802,23 @@ export async function decideHumanApproval(
         retriable: false,
       });
     }
+    const permission = await tx.execute<{ allowed: boolean }>(
+      sql`select (${canDecideProjectApproval(input.projectId)}) as allowed`,
+    );
+    if (!permission.rows[0]?.allowed) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:approval-permission-denied',
+        title: 'Project approval permission is required',
+        status: 403,
+        category: 'security',
+        code: 'APPROVAL_PERMISSION_DENIED',
+        retriable: false,
+      });
+    }
     const existing = await tx
       .select({
         row: approvals,
-        isNotExpired: sql<boolean>`${approvals.expiresAt} > now()`,
+        isNotExpired: sql<boolean>`${approvals.expiresAt} > clock_timestamp()`,
       })
       .from(approvals)
       .where(and(eq(approvals.projectId, input.projectId), eq(approvals.id, input.approvalId)))
@@ -1803,16 +1869,88 @@ export async function decideHumanApproval(
       });
     }
 
+    const [task] = await tx
+      .select({ revision: tasks.revision, state: tasks.state, cancelIntent: tasks.cancelIntent })
+      .from(tasks)
+      .where(and(eq(tasks.projectId, input.projectId), eq(tasks.id, found.row.taskId)))
+      .for('update');
+    if (
+      !task ||
+      task.revision !== found.row.revision ||
+      task.cancelIntent ||
+      task.state === 'cancelled' ||
+      task.state === 'cancel_requested' ||
+      (input.expectedTaskId !== undefined && input.expectedTaskId !== found.row.taskId) ||
+      (input.expectedRevision !== undefined && input.expectedRevision !== found.row.revision)
+    ) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:approval-stale',
+        title: 'Approval does not match the current task revision',
+        status: 409,
+        category: 'security',
+        code: 'APPROVAL_REVISION_MISMATCH',
+        retriable: false,
+      });
+    }
+    if (input.device) {
+      const [device] = await tx
+        .select({ id: devices.id })
+        .from(devices)
+        .where(
+          and(
+            eq(devices.id, input.device.id),
+            eq(devices.principalId, approverActor.principalId),
+            isNull(devices.revokedAt),
+            sql`clock_timestamp() < to_timestamp(${input.device.expiresAtSeconds})`,
+          ),
+        )
+        .for('share');
+      if (!device) {
+        throw new RunnerProblemError({
+          type: 'urn:agentic:problem:approval-device-denied',
+          title: 'Device grant is no longer valid',
+          status: 403,
+          category: 'security',
+          code: 'APPROVAL_DEVICE_DENIED',
+          retriable: false,
+        });
+      }
+    }
+
     const updated = await tx
       .update(approvals)
       .set({
         state: input.decision,
         approverId: approverActor.principalId,
       })
-      .where(eq(approvals.id, found.row.id))
+      .where(
+        and(
+          eq(approvals.id, found.row.id),
+          eq(approvals.projectId, input.projectId),
+          eq(approvals.taskId, found.row.taskId),
+          eq(approvals.revision, found.row.revision),
+          eq(approvals.actionDigest, input.expectedActionDigest),
+          eq(approvals.state, 'pending'),
+          sql`${approvals.expiresAt} > clock_timestamp()`,
+          canDecideProjectApproval(input.projectId),
+          input.device
+            ? sql`clock_timestamp() < to_timestamp(${input.device.expiresAtSeconds})`
+            : undefined,
+        ),
+      )
       .returning();
 
-    const row = updated[0] ?? found.row;
+    const row = updated[0];
+    if (!row) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:approval-changed',
+        title: 'Approval changed before the decision could be recorded',
+        status: 409,
+        category: 'security',
+        code: 'APPROVAL_CONCURRENT_RESOLUTION',
+        retriable: false,
+      });
+    }
     await recordAuditEvent(tx, input.projectId, approverActor, `approval.${input.decision}`, {
       approvalId: row.id,
       taskId: row.taskId,
@@ -1820,17 +1958,7 @@ export async function decideHumanApproval(
       actionDigest: row.actionDigest,
     });
 
-    return {
-      id: row.id,
-      projectId: row.projectId,
-      taskId: row.taskId,
-      approverId: row.approverId,
-      actionDigest: row.actionDigest,
-      revision: row.revision,
-      state: row.state as HumanApprovalRecord['state'],
-      expiresAt: row.expiresAt.toISOString(),
-      createdAt: row.createdAt.toISOString(),
-    };
+    return approvalRecord(row);
   });
 }
 

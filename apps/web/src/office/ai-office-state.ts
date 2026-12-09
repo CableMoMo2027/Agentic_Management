@@ -1,4 +1,4 @@
-import type { TaskState } from '@agentic-management/contracts';
+import type { LocalOfficeActivity, TaskState } from '@agentic-management/contracts';
 import {
   AVATAR_PRESETS,
   type AvatarStatusKind,
@@ -13,7 +13,8 @@ export type LogicalAgentRole =
   | 'backend_developer'
   | 'frontend_developer'
   | 'qa_engineer'
-  | 'ux_ui_designer';
+  | 'ux_ui_designer'
+  | 'specialist';
 
 export type DepartmentId = 'management' | 'architecture' | 'engineering' | 'quality' | 'design';
 
@@ -55,6 +56,8 @@ export interface AgentOfficeProjection {
   readonly taskId: string | null;
   readonly taskState: TaskState | null;
   readonly revision: number;
+  readonly run?: LocalOfficeActivity['desks'][number];
+  readonly compactLabel?: string;
   readonly modelLabel: string;
   readonly activity: AgentActivityProjection;
   readonly avatarStatus: AvatarStatusKind;
@@ -240,6 +243,26 @@ const DEFAULT_DEPARTMENTS: readonly DepartmentLayoutConfig[] = [
   },
 ];
 
+const DESK_ROLES = {
+  pm: 'project_manager',
+  tech_lead: 'tech_lead',
+  backend: 'backend_developer',
+  frontend: 'frontend_developer',
+  qa: 'qa_engineer',
+  ux_ui: 'ux_ui_designer',
+  specialist: 'specialist',
+} as const;
+
+const DESK_LABELS: Record<LogicalAgentRole, string> = {
+  project_manager: 'PM',
+  tech_lead: 'Lead',
+  backend_developer: 'BE',
+  frontend_developer: 'FE',
+  qa_engineer: 'QA',
+  ux_ui_designer: 'UX',
+  specialist: 'Spec',
+};
+
 const DEFAULT_AGENT_ROSTER: readonly {
   readonly agentId: string;
   readonly displayName: string;
@@ -310,6 +333,16 @@ const DEFAULT_AGENT_ROSTER: readonly {
     offsetX: 0,
     offsetY: 0,
   },
+  {
+    agentId: 'agent-specialist',
+    displayName: 'Specialist',
+    role: 'specialist',
+    departmentId: 'engineering',
+    permissionScope: 'task:scoped',
+    presetIndex: 3,
+    offsetX: 2,
+    offsetY: 2,
+  },
 ];
 
 /**
@@ -329,6 +362,7 @@ export class AiOfficeStateController {
   private readonly departments = new Map<DepartmentId, DepartmentLayoutConfig>();
   private readonly furniture = new Map<string, CosmeticFurnitureItem>();
   private readonly agents = new Map<string, AgentOfficeProjection>();
+  private readonly renderedAgents = new Set<string>();
   private readonly frameStore: OfficeFrameStateStore | null;
 
   constructor(options: {
@@ -386,6 +420,65 @@ export class AiOfficeStateController {
     this.lastAppliedSequence = 0;
     this.resyncRequired = false;
     this.initializeRoster();
+    this.syncToFrameStore();
+  }
+
+  applyProjectActivity(snapshot: LocalOfficeActivity | null): void {
+    this.runnerOnline = snapshot !== null;
+    const previous = new Map(this.agents);
+    this.initializeRoster();
+    for (const [id, agent] of this.agents) {
+      const avatar = previous.get(id)?.avatar;
+      if (avatar) this.agents.set(id, { ...agent, avatar });
+    }
+    if (snapshot) {
+      const templates = new Map(this.listAgents().map((agent) => [agent.role, agent]));
+      for (const run of snapshot.desks) {
+        const role = DESK_ROLES[run.role];
+        const template = templates.get(role);
+        if (!template) continue;
+        this.agents.delete(template.agentId);
+        const status = mapTaskStateToOfficeProjection(run.taskState, role, true);
+        const working = run.runState === 'running' && status.allowProgressAnimation;
+        this.agents.set(run.agentId, {
+          ...template,
+          agentId: run.agentId,
+          displayName: `${template.displayName} · ${run.agentId.slice(0, 8)}`,
+          avatar: previous.get(run.agentId)?.avatar ?? template.avatar,
+          run,
+          taskId: run.taskId,
+          taskState: run.taskState,
+          revision: run.revision,
+          ...(run.pendingApproval || run.runState === 'uncertain'
+            ? mapTaskStateToOfficeProjection('paused', role, true)
+            : status.allowProgressAnimation && !working
+              ? mapTaskStateToOfficeProjection(null, role, true)
+              : status),
+        });
+      }
+      const ordered = this.listAgents().toSorted(
+        (left, right) =>
+          left.role.localeCompare(right.role) || left.agentId.localeCompare(right.agentId),
+      );
+      for (const [index, agent] of ordered.entries()) {
+        this.agents.set(agent.agentId, {
+          ...agent,
+          compactLabel: `${DESK_LABELS[agent.role]}${agent.run ? ` ${agent.agentId.slice(0, 5)}` : ''}`,
+          tileX: 1.75 + (index % 6) * 3.8,
+          tileY: 3 + Math.floor(index / 6) * 2,
+        });
+      }
+    }
+    if (!this.getSelectedAgent()) {
+      this.selectedAgentId = snapshot?.desks[0]?.agentId ?? 'agent-be';
+    }
+    this.syncToFrameStore();
+  }
+
+  setAgentAvatar(agentId: string, avatar: ModularAvatarConfig): void {
+    const agent = this.agents.get(agentId);
+    if (!agent) return;
+    this.agents.set(agentId, { ...agent, avatar });
     this.syncToFrameStore();
   }
 
@@ -596,17 +689,24 @@ export class AiOfficeStateController {
 
   private syncToFrameStore(): void {
     if (!this.frameStore) return;
+    for (const id of this.renderedAgents) {
+      if (!this.agents.has(id)) {
+        this.frameStore.removeEntity(id);
+        this.renderedAgents.delete(id);
+      }
+    }
     const tilePx = DEFAULT_OFFICE_MAP_LAYOUT.tileSizePx * DEFAULT_OFFICE_MAP_LAYOUT.renderScale;
     for (const agent of this.agents.values()) {
       const displaySuffix = agent.source === 'simulated_fixture' ? ' [SIM]' : '';
       this.frameStore.upsertEntity({
         entityId: agent.agentId,
-        displayName: `${agent.displayName}${displaySuffix}`,
+        displayName: `${agent.compactLabel ?? agent.displayName}${displaySuffix}`,
         avatar: agent.avatar,
         status: agent.avatarStatus,
         x: (agent.tileX + 0.5) * tilePx,
         y: (agent.tileY + 0.5) * tilePx,
       });
+      this.renderedAgents.add(agent.agentId);
     }
   }
 }

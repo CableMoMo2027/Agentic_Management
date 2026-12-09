@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomUUID } from 'node:crypto';
+﻿import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import type { StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -500,6 +500,7 @@ describe('T3-01: API Route Wiring & Executable Server Entrypoint (Real PostgreSQ
   it('wires Approvals list and decision routes with digest/revision guards and idempotency', async () => {
     const approvalId = randomUUID();
     const actionDigest = sha256('deploy-release-v1');
+    await adminPool.query('update eng.tasks set revision = 1 where id = $1', [taskId]);
     await adminPool.query(
       `INSERT INTO eng.approvals (id, project_id, task_id, action_digest, revision, state, expires_at)
        VALUES ($1, $2, $3, $4, 1, 'pending', now() + interval '1 hour');`,
@@ -512,6 +513,34 @@ describe('T3-01: API Route Wiring & Executable Server Entrypoint (Real PostgreSQ
     expect(
       (await httpJson(baseUrl, `/v1/tasks/${taskId}/approvals`, { token: bobToken })).status,
     ).toBe(403);
+
+    const readGrant = randomUUID();
+    await adminPool.query(
+      "insert into eng.principals (id, issuer, subject, actor_kind) select $1, issuer, $2, 'human' from eng.principals where id = $3 on conflict (id) do nothing",
+      [bobId, bobId, aliceId],
+    );
+    await adminPool.query(
+      "insert into eng.project_members (id, project_id, principal_id, permission) values ($1,$2,$3,'read')",
+      [readGrant, projectId, bobId],
+    );
+    expect(
+      (await httpJson(baseUrl, `/v1/tasks/${taskId}/approvals`, { token: bobToken })).status,
+    ).toBe(200);
+    const readOnlyDecision = await httpJson(
+      baseUrl,
+      `/v1/tasks/${taskId}/approvals/${approvalId}/decision`,
+      {
+        method: 'POST',
+        token: bobToken,
+        idempotencyKey: `apr-read-${randomUUID()}`,
+        body: { actionDigest, revision: 1, decision: 'approved' },
+      },
+    );
+    expect(readOnlyDecision.status).toBe(403);
+    expect(readOnlyDecision.json.code).toBe('APPROVAL_PERMISSION_DENIED');
+    await adminPool.query('update eng.project_members set revoked_at = now() where id = $1', [
+      readGrant,
+    ]);
 
     // Invalid body -> 400
     const badRes = await httpJson(baseUrl, `/v1/tasks/${taskId}/approvals/${approvalId}/decision`, {
@@ -593,6 +622,25 @@ describe('T3-01: API Route Wiring & Executable Server Entrypoint (Real PostgreSQ
     );
     expect(expiredRes.status).toBe(409);
     expect(expiredRes.json.code).toBe('APPROVAL_EXPIRED');
+
+    const staleApprovalId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO eng.approvals (id, project_id, task_id, action_digest, revision, state, expires_at)
+       VALUES ($1, $2, $3, $4, 0, 'pending', now() + interval '1 hour');`,
+      [staleApprovalId, projectId, taskId, actionDigest],
+    );
+    const staleRes = await httpJson(
+      baseUrl,
+      `/v1/tasks/${taskId}/approvals/${staleApprovalId}/decision`,
+      {
+        method: 'POST',
+        token: aliceToken,
+        idempotencyKey: `apr-stale-${randomUUID()}`,
+        body: { actionDigest, revision: 0, decision: 'approved' },
+      },
+    );
+    expect(staleRes.status).toBe(409);
+    expect(staleRes.json.code).toBe('APPROVAL_REVISION_MISMATCH');
   });
 
   it('wires Virtual Office, Collaboration Chat/Presence/Notifications, Spatial Media LiveKit, and Human-AI Consultation', async () => {
@@ -1057,6 +1105,10 @@ describe('T3-01: API Route Wiring & Executable Server Entrypoint (Real PostgreSQ
       expect(running.officeUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
 
       // Verify NestJS API responds cleanly (401 unauthenticated, 200 authenticated, 503 media unconfigured)
+      const health = await httpJson(running.apiUrl, '/v1/healthz');
+      expect(health.status).toBe(200);
+      expect(health.json).toMatchObject({ status: 'ok' });
+
       const unauth = await httpJson(running.apiUrl, '/v1/workspaces');
       expect(unauth.status).toBe(401);
 

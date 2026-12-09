@@ -148,6 +148,124 @@ export const CommandReceiptSchema = z
   })
   .strict();
 
+export const LocalExecutionRequestSchema = z
+  .object({
+    action: z.enum(['start', 'cancel']),
+    expectedRevision: z.number().int().min(0),
+    mode: z.literal('local-model').optional(),
+  })
+  .strict()
+  .refine((request) => request.action === 'start' || !request.mode);
+
+const LocalRunStateSchema = z.enum([
+  'running',
+  'stopping',
+  'succeeded',
+  'failed',
+  'cancelled',
+  'uncertain',
+]);
+
+export const LocalExecutionStatusSchema = z
+  .object({
+    taskState: TaskStateSchema,
+    revision: z.number().int().min(0),
+    localModel: z
+      .object({
+        modelId: z.string(),
+        sourceFile: z.string(),
+        testFile: z.string(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    run: z
+      .object({
+        id: UuidSchema,
+        state: LocalRunStateSchema,
+        changedFiles: z.string().array(),
+        sourceDigest: z.string().nullable(),
+        sandboxCheck: z.enum(['passed', 'failed']).nullable(),
+        modelEvidence: z
+          .object({
+            modelId: z.string(),
+            totalTokens: z.number().int().nonnegative().nullable(),
+            estimatedCostUsd: z.number().nonnegative().nullable(),
+            failureCode: z.string().nullable(),
+          })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+
+export type LocalExecutionRequest = z.infer<typeof LocalExecutionRequestSchema>;
+export type LocalExecutionStatus = z.infer<typeof LocalExecutionStatusSchema>;
+
+export const LocalRepositorySummarySchema = z
+  .object({
+    id: UuidSchema,
+    name: z.string().trim().min(1).max(128),
+  })
+  .strict();
+
+export const LocalRepositorySelectionSchema = z
+  .object({
+    binding: LocalRepositorySummarySchema.nullable(),
+    repositories: LocalRepositorySummarySchema.array(),
+  })
+  .strict();
+
+export const BindLocalRepositorySchema = z.object({ repositoryId: UuidSchema }).strict();
+
+const LocalModelFileSchema = z
+  .string()
+  .max(200)
+  .regex(/^[A-Za-z0-9_][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_][A-Za-z0-9._-]*)*\.(?:js|cjs|mjs)$/);
+export const LocalModelRepositoryScopeSchema = z
+  .object({
+    sourceFile: LocalModelFileSchema,
+    testFile: LocalModelFileSchema,
+  })
+  .strict()
+  .refine(({ sourceFile, testFile }) => sourceFile.toLowerCase() !== testFile.toLowerCase());
+
+export const LocalModelOperatorConfigSchema = z
+  .object({
+    verifiedOfflineInference: z.literal(true),
+    baseUrl: z
+      .string()
+      .regex(/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/?$/)
+      .refine(
+        (value) => Number(value.replace(/^http:\/\/127\.0\.0\.1:/, '').replace(/\/$/, '')) <= 65535,
+      ),
+    modelId: z.string().trim().min(1).max(150),
+    nodeImage: z.string().regex(/^node(?::[a-zA-Z0-9_.-]+)?@sha256:[a-f0-9]{64}$/),
+  })
+  .strict();
+
+export type LocalModelRepositoryScope = z.infer<typeof LocalModelRepositoryScopeSchema>;
+export type LocalModelOperatorConfig = z.infer<typeof LocalModelOperatorConfigSchema>;
+
+export const LocalRepositoryRegistrySchema = z
+  .array(
+    LocalRepositorySummarySchema.extend({
+      path: z.string().min(1).max(4096),
+      localModelScope: LocalModelRepositoryScopeSchema.optional(),
+    }),
+  )
+  .max(128);
+
+export const LocalRunDiffSchema = z
+  .object({
+    changedFiles: z.string().array(),
+    unifiedDiff: z.string(),
+    sourceDigest: z.string(),
+  })
+  .strict();
+
 export const DeviceGrantPayloadSchema = z
   .object({
     deviceId: UuidSchema,
@@ -167,6 +285,76 @@ export const AgentRoleSchema = z.enum([
   'qa',
   'specialist',
 ]);
+
+export const LOCAL_OFFICE_DESK_LIMIT = 24;
+export const LocalOfficeActivityVersionSchema = z.string().regex(/^[a-f0-9]{64}$/);
+export const LocalApprovalDecisionSchema = z.union([
+  z
+    .object({
+      expectedActionDigest: z.string().regex(/^(?:sha256:)?[a-f0-9]{64}$/i),
+      decision: z.enum(['approved', 'rejected']),
+      expectedTaskId: UuidSchema,
+      expectedRevision: z.number().int().nonnegative(),
+    })
+    .strict(),
+  z
+    .object({
+      expectedActionDigest: z.string().regex(/^(?:sha256:)?[a-f0-9]{64}$/i),
+      decision: z.enum(['approved', 'rejected']),
+    })
+    .strict(),
+]);
+
+export const LocalApprovalRecordSchema = z
+  .object({
+    id: UuidSchema,
+    projectId: UuidSchema,
+    taskId: UuidSchema,
+    revision: z.number().int().nonnegative(),
+    actionDigest: z.string().regex(/^(?:sha256:)?[a-f0-9]{64}$/i),
+    state: z.enum(['pending', 'approved', 'rejected', 'expired', 'revoked']),
+    approverId: UuidSchema.nullable(),
+    expiresAt: z.iso.datetime(),
+    createdAt: z.iso.datetime(),
+  })
+  .strict();
+
+export const LocalApprovalInboxSchema = z
+  .object({
+    items: LocalApprovalRecordSchema.extend({ actionable: z.boolean() }).strict().array().max(100),
+    hasMore: z.boolean(),
+  })
+  .strict();
+
+export type LocalApprovalDecision = z.infer<typeof LocalApprovalDecisionSchema>;
+export type LocalApprovalInbox = z.infer<typeof LocalApprovalInboxSchema>;
+
+export const LocalOfficeActivitySchema = z
+  .object({
+    projectId: UuidSchema,
+    version: LocalOfficeActivityVersionSchema,
+    hasMore: z.boolean(),
+    desks: z
+      .array(
+        z
+          .object({
+            role: AgentRoleSchema,
+            agentId: UuidSchema,
+            taskId: UuidSchema,
+            taskState: TaskStateSchema,
+            revision: z.number().int().nonnegative(),
+            runId: UuidSchema,
+            runState: LocalRunStateSchema,
+            pendingApproval: z.boolean(),
+            approvalId: UuidSchema.nullable().optional(),
+          })
+          .strict(),
+      )
+      .max(LOCAL_OFFICE_DESK_LIMIT),
+  })
+  .strict();
+
+export type LocalOfficeActivity = z.infer<typeof LocalOfficeActivitySchema>;
 
 const FORBIDDEN_CLOUD_METADATA_PATTERNS: readonly RegExp[] = [
   /[A-Za-z]:\\/,

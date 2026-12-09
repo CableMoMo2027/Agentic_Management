@@ -19,6 +19,7 @@ export interface DockerSandboxOptions {
   readonly pidsLimit?: number;
   readonly maxOutputBytes?: number;
   readonly signal?: AbortSignal;
+  readonly requireLocalImage?: boolean;
   readonly controlledNetworkEnv?: {
     readonly proxyUrl: string;
     readonly dummyToken: string;
@@ -33,16 +34,63 @@ export interface DockerSandboxResult {
   readonly timedOut: boolean;
   readonly cancelled: boolean;
   readonly containerName: string;
+  readonly dockerHost?: string;
+}
+
+export function sandboxDockerEnvironment() {
+  return {
+    PATH: process.env.PATH ?? '',
+    SYSTEMROOT: process.env.SYSTEMROOT ?? '',
+    HOME: process.env.HOME ?? '',
+    USERPROFILE: process.env.USERPROFILE ?? '',
+  };
+}
+
+function getLocalDockerHost(): string {
+  const inspection = spawnSync('docker', ['context', 'inspect'], {
+    encoding: 'utf8',
+    timeout: 4000,
+    env: sandboxDockerEnvironment(),
+  });
+  if (inspection.status === 0) {
+    try {
+      const records = JSON.parse(inspection.stdout) as Array<{
+        Endpoints?: { docker?: { Host?: string } };
+      }>;
+      const host = records[0]?.Endpoints?.docker?.Host;
+      if (
+        typeof host === 'string' &&
+        (host.startsWith('unix:///') || host.startsWith('npipe:////./pipe/'))
+      )
+        return host;
+    } catch {
+      // Reject an unreadable context just as a remote Docker endpoint.
+    }
+  }
+  throw new RunnerProblemError({
+    type: 'urn:agentic:problem:sandbox-local-endpoint-required',
+    title: 'The repository sandbox requires a local Docker socket or named pipe',
+    status: 503,
+    category: 'security',
+    code: 'SANDBOX_LOCAL_ENDPOINT_REQUIRED',
+    retriable: false,
+  });
 }
 
 /**
  * Verifies Docker Engine availability and optional enhanced OCI runtime (e.g. `runsc` / gVisor).
  * Always fails closed if the requested runtime is unavailable (SB-02).
  */
-export function assertDockerRuntimeReady(profile: SandboxProfile): void {
-  const info = spawnSync('docker', ['info', '--format', '{{json .Runtimes}}'], {
-    encoding: 'utf8',
-  });
+export function assertDockerRuntimeReady(profile: SandboxProfile, dockerHost?: string): void {
+  const info = spawnSync(
+    'docker',
+    [...(dockerHost ? ['--host', dockerHost] : []), 'info', '--format', '{{json .Runtimes}}'],
+    {
+      encoding: 'utf8',
+      timeout: 4000,
+      ...(dockerHost ? { env: sandboxDockerEnvironment() } : {}),
+    },
+  );
   if (info.status !== 0) {
     throw new RunnerProblemError({
       type: 'urn:agentic:problem:sandbox-unavailable',
@@ -95,7 +143,9 @@ export async function runInDockerSandbox(
     });
   }
 
-  assertDockerRuntimeReady(options.profile);
+  const dockerHost = options.requireLocalImage ? getLocalDockerHost() : undefined;
+  const dockerEndpoint = dockerHost ? ['--host', dockerHost] : [];
+  assertDockerRuntimeReady(options.profile, dockerHost);
 
   const containerName = `agentic-sb-${randomUUID().slice(0, 12)}`;
   const memoryMb = options.memoryMb ?? 256;
@@ -107,6 +157,7 @@ export async function runInDockerSandbox(
 
   const args: string[] = [
     'run',
+    ...(options.requireLocalImage ? ['--pull=never'] : []),
     '--rm',
     '--name',
     containerName,
@@ -154,15 +205,10 @@ export async function runInDockerSandbox(
   args.push(options.image, ...options.command);
 
   return new Promise<DockerSandboxResult>((resolveResult) => {
-    const child = spawn('docker', args, {
+    const child = spawn('docker', [...dockerEndpoint, ...args], {
       stdio: ['ignore', 'pipe', 'pipe'],
       // Strip sensitive host environment variables from the docker CLI child process
-      env: {
-        PATH: process.env.PATH ?? '',
-        SYSTEMROOT: process.env.SYSTEMROOT ?? '',
-        HOME: process.env.HOME ?? '',
-        USERPROFILE: process.env.USERPROFILE ?? '',
-      },
+      env: sandboxDockerEnvironment(),
     });
 
     const stdoutChunks: Buffer[] = [];
@@ -193,8 +239,16 @@ export async function runInDockerSandbox(
     const terminateContainer = () => {
       if (killed) return;
       killed = true;
-      spawnSync('docker', ['kill', containerName], { encoding: 'utf8' });
-      spawnSync('docker', ['rm', '-f', containerName], { encoding: 'utf8' });
+      spawnSync('docker', [...dockerEndpoint, 'kill', containerName], {
+        encoding: 'utf8',
+        timeout: 3000,
+        env: sandboxDockerEnvironment(),
+      });
+      spawnSync('docker', [...dockerEndpoint, 'rm', '-f', containerName], {
+        encoding: 'utf8',
+        timeout: 3000,
+        env: sandboxDockerEnvironment(),
+      });
       child.kill('SIGKILL');
     };
 
@@ -223,12 +277,20 @@ export async function runInDockerSandbox(
       stderrBytes = appendBounded(stderrChunks, stderrBytes, chunk);
     });
 
+    child.on('error', (error) => {
+      stderrBytes = appendBounded(stderrChunks, stderrBytes, error.message);
+    });
+
     child.on('close', (code) => {
       clearTimeout(timer);
       options.signal?.removeEventListener('abort', onAbort);
       if (killed) {
         // Guard against race where AbortSignal/timeout fired while Docker daemon was still creating the container.
-        spawnSync('docker', ['rm', '-f', containerName], { encoding: 'utf8' });
+        spawnSync('docker', [...dockerEndpoint, 'rm', '-f', containerName], {
+          encoding: 'utf8',
+          timeout: 3000,
+          env: sandboxDockerEnvironment(),
+        });
       }
       const rawOut = Buffer.concat(stdoutChunks).toString('utf8');
       const rawErr = Buffer.concat(stderrChunks).toString('utf8');
@@ -240,6 +302,7 @@ export async function runInDockerSandbox(
         timedOut,
         cancelled,
         containerName,
+        ...(dockerHost ? { dockerHost } : {}),
       });
     });
   });

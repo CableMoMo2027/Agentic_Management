@@ -140,10 +140,17 @@ export async function startApiServer(
   options?: { readonly logger?: Logger },
 ): Promise<RunningApiServer> {
   const logger = options?.logger ?? createLogger({ service: 'agentic-api' });
-  const pool = createPgPool({ connectionString: config.databaseUrl });
+  const pool = createPgPool({
+    connectionString: config.databaseUrl,
+    connectionTimeoutMillis: 2000,
+    query_timeout: 5000,
+  });
+  const checkReadiness = async () => {
+    await pool.query('SELECT 1');
+  };
 
   try {
-    await pool.query('SELECT 1');
+    await checkReadiness();
   } catch (err) {
     await pool.end().catch((closeErr) => {
       logger.error({ event: 'api.pg_pool_close_failed', err: closeErr }, 'Failed closing PG pool');
@@ -169,6 +176,7 @@ export async function startApiServer(
       db,
       auth: config.auth,
       logger,
+      checkReadiness,
       officeAuthority,
       officeCollaboration,
       spatialMedia,

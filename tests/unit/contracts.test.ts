@@ -1,5 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { ProblemSchema, TaskStateSchema } from '../../packages/contracts/dist/index.js';
+import {
+  LocalModelOperatorConfigSchema,
+  ProblemSchema,
+  TaskStateSchema,
+} from '../../packages/contracts/dist/index.js';
+
+it('admits only explicitly verified zero-cost loopback model configuration', () => {
+  const config = {
+    baseUrl: 'http://127.0.0.1:11371',
+    modelId: 'local-model',
+    nodeImage: `node@sha256:${'a'.repeat(64)}`,
+  };
+  expect(LocalModelOperatorConfigSchema.safeParse(config).success).toBe(false);
+  expect(
+    LocalModelOperatorConfigSchema.safeParse({ ...config, verifiedOfflineInference: false })
+      .success,
+  ).toBe(false);
+  expect(
+    LocalModelOperatorConfigSchema.safeParse({
+      ...config,
+      verifiedOfflineInference: true,
+      baseUrl: 'https://example.com',
+    }).success,
+  ).toBe(false);
+  expect(
+    LocalModelOperatorConfigSchema.safeParse({ ...config, verifiedOfflineInference: true }).success,
+  ).toBe(true);
+});
 
 describe('@agentic-management/contracts synthetic fixture (P00-02)', () => {
   it('accepts valid task states and rejects unknown states', () => {

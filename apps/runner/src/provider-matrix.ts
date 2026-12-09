@@ -1,3 +1,5 @@
+import { Agent, request as requestHttp } from 'node:http';
+import { Readable } from 'node:stream';
 import {
   type ModelProviderKind,
   type ModelUsage,
@@ -44,6 +46,9 @@ export interface ProviderEndpointConfig {
   readonly maxRetries?: number;
   readonly baseBackoffMs?: number;
   readonly allowNonLoopbackLocal?: boolean;
+  readonly requestTimeoutMs?: number;
+  readonly maxOutputTokens?: number;
+  readonly directLoopback?: boolean;
 }
 
 export type UsageStatus = 'measured' | 'unknown';
@@ -53,6 +58,24 @@ export interface NormalizedProviderTurnResult extends ModelTurnOutput {
   readonly estimatedCostUsd: number | null;
   readonly latencyMs: number;
   readonly dataProcessingLocation: 'local' | 'remote';
+  readonly reportedModelId?: string;
+}
+
+export class NativeProviderToolOutputError extends RunnerProblemError {
+  constructor(
+    provider: NativeProviderKind,
+    readonly totalTokens: number | null,
+    readonly estimatedCostUsd: number | null,
+  ) {
+    super({
+      type: 'urn:agentic:problem:invalid-model-output',
+      title: `Provider '${provider}' returned non-JSON tool payload`,
+      status: 422,
+      category: 'quality',
+      code: 'INVALID_TOOL_CALL_JSON',
+      retriable: false,
+    });
+  }
 }
 
 export interface CostPolicyGuard {
@@ -114,6 +137,22 @@ function assertLocalEndpointSafe(baseUrl: string, allowNonLoopback?: boolean): v
       retriable: false,
     });
   }
+  if (
+    !['http:', 'https:'].includes(parsed.protocol) ||
+    parsed.username ||
+    parsed.password ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    throw new RunnerProblemError({
+      type: 'urn:agentic:problem:invalid-provider-url',
+      title: 'Local provider requires an HTTP origin without credentials, query, or fragment',
+      status: 400,
+      category: 'security',
+      code: 'INVALID_PROVIDER_URL',
+      retriable: false,
+    });
+  }
   if (allowNonLoopback) return;
   const host = parsed.hostname.toLowerCase();
   const isLoopback =
@@ -128,6 +167,86 @@ function assertLocalEndpointSafe(baseUrl: string, allowNonLoopback?: boolean): v
       retriable: false,
     });
   }
+}
+
+async function readBoundedProviderBody(response: Response): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return '';
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let body = '';
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) return body + decoder.decode();
+      bytes += chunk.value.byteLength;
+      if (bytes > 256 * 1024) {
+        void reader.cancel().catch(() => undefined);
+        throw new RunnerProblemError({
+          type: 'urn:agentic:problem:provider-response-too-large',
+          title: 'Provider response exceeded the local response limit',
+          status: 502,
+          category: 'permanent',
+          code: 'PROVIDER_RESPONSE_TOO_LARGE',
+          retriable: false,
+        });
+      }
+      body += decoder.decode(chunk.value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+const directLocalAgent = new Agent({ keepAlive: false, proxyEnv: {} });
+
+function requestDirectLoopback(
+  url: string,
+  headers: Record<string, string>,
+  signal: AbortSignal,
+  body?: string,
+): Promise<Response> {
+  const target = new URL(url);
+  if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1') {
+    throw new RunnerProblemError({
+      type: 'urn:agentic:problem:invalid-local-provider-origin',
+      title: 'Direct model transport requires an HTTP loopback address',
+      status: 403,
+      category: 'security',
+      code: 'LOCAL_ENDPOINT_NOT_LOOPBACK',
+      retriable: false,
+    });
+  }
+  return new Promise((resolve, reject) => {
+    const request = requestHttp(
+      target,
+      {
+        agent: directLocalAgent,
+        method: body === undefined ? 'GET' : 'POST',
+        headers,
+        signal,
+      },
+      (incoming) => {
+        try {
+          const responseHeaders = new Headers();
+          for (const [key, value] of Object.entries(incoming.headers)) {
+            if (typeof value === 'string') responseHeaders.set(key, value);
+          }
+          const status = incoming.statusCode ?? 502;
+          const stream = [204, 205, 304].includes(status)
+            ? null
+            : (Readable.toWeb(incoming) as ReadableStream<Uint8Array>);
+          if (!stream) incoming.resume();
+          resolve(new Response(stream, { status, headers: responseHeaders }));
+        } catch (error) {
+          incoming.destroy();
+          reject(error);
+        }
+      },
+    );
+    request.once('error', reject);
+    request.end(body);
+  });
 }
 
 function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
@@ -207,6 +326,9 @@ export function createNativeProviderClient(options: {
       retriable: false,
     });
   }
+  if (config.directLoopback && config.provider !== 'local-openai-compatible') {
+    throw new Error('Direct loopback transport is limited to the local provider');
+  }
 
   const modelId = options.modelId ?? config.defaultModelId;
   const maxRetries = config.maxRetries ?? 2;
@@ -283,6 +405,7 @@ export function createNativeProviderClient(options: {
           })),
         ],
         response_format: { type: 'json_object' },
+        ...(config.maxOutputTokens ? { max_tokens: config.maxOutputTokens, temperature: 0 } : {}),
       },
     };
   }
@@ -384,29 +507,44 @@ export function createNativeProviderClient(options: {
 
       attempt += 1;
       const { url, body } = buildRequestUrlAndBody(input);
+      const deadline = AbortSignal.timeout(config.requestTimeoutMs ?? 30_000);
+      const signal = input.signal ? AbortSignal.any([input.signal, deadline]) : deadline;
+      const interrupted = () =>
+        input.signal?.aborted
+          ? new RunnerProblemError({
+              type: 'urn:agentic:problem:cancelled',
+              title: 'Provider request aborted',
+              status: 499,
+              category: 'transient',
+              code: 'RUN_CANCELLED',
+              retriable: false,
+            })
+          : deadline.aborted
+            ? new RunnerProblemError({
+                type: 'urn:agentic:problem:provider-timeout',
+                title: 'Provider request exceeded its deadline',
+                status: 504,
+                category: 'transient',
+                code: 'PROVIDER_TIMEOUT',
+                retriable: true,
+              })
+            : null;
       const fetchInit: RequestInit = {
         method: 'POST',
         headers: buildAuthHeaders(),
         body: JSON.stringify(body),
+        signal,
+        redirect: 'manual',
       };
-      if (input.signal) {
-        fetchInit.signal = input.signal;
-      }
 
       let res: Response;
       try {
-        res = await fetch(url, fetchInit);
+        res = config.directLoopback
+          ? await requestDirectLoopback(url, buildAuthHeaders(), signal, JSON.stringify(body))
+          : await fetch(url, fetchInit);
       } catch (err) {
-        if (input.signal?.aborted) {
-          throw new RunnerProblemError({
-            type: 'urn:agentic:problem:cancelled',
-            title: 'Provider request aborted',
-            status: 499,
-            category: 'transient',
-            code: 'RUN_CANCELLED',
-            retriable: false,
-          });
-        }
+        const reason = interrupted();
+        if (reason) throw reason;
         if (attempt > maxRetries) {
           throw new RunnerProblemError({
             type: 'urn:agentic:problem:provider-outage',
@@ -426,8 +564,23 @@ export function createNativeProviderClient(options: {
         continue;
       }
 
+      if (res.status >= 300 && res.status < 400) {
+        void res.body?.cancel().catch(() => undefined);
+        throw new RunnerProblemError({
+          type: 'urn:agentic:problem:provider-redirect-denied',
+          title: 'The configured provider redirected the request',
+          status: 502,
+          category: 'security',
+          code: 'PROVIDER_REDIRECT_DENIED',
+          retriable: false,
+        });
+      }
+      const readBody = async () =>
+        readBoundedProviderBody(res).catch((error: unknown) => {
+          throw interrupted() ?? error;
+        });
       if (res.status === 401 || res.status === 403) {
-        const bodyText = redactProviderSecrets(await res.text().catch(() => ''), secretsToScrub);
+        const bodyText = redactProviderSecrets(await readBody(), secretsToScrub);
         throw new RunnerProblemError({
           type: 'urn:agentic:problem:provider-auth-failed',
           title: `Provider '${config.provider}' rejected credentials (${res.status})`,
@@ -440,7 +593,18 @@ export function createNativeProviderClient(options: {
       }
 
       if (res.status === 429 || (res.status >= 500 && res.status <= 599)) {
+        void res.body?.cancel().catch(() => undefined);
         if (attempt > maxRetries) {
+          if (res.status === 429) {
+            throw new RunnerProblemError({
+              type: 'urn:agentic:problem:provider-rate-limited',
+              title: 'The configured provider rate limited the request',
+              status: 429,
+              category: 'transient',
+              code: 'PROVIDER_RATE_LIMITED',
+              retriable: true,
+            });
+          }
           throw new RunnerProblemError({
             type: 'urn:agentic:problem:provider-outage',
             title: `Provider '${config.provider}' transient error (${res.status}) persisted after ${maxRetries} retries`,
@@ -461,7 +625,7 @@ export function createNativeProviderClient(options: {
       }
 
       if (!res.ok) {
-        const bodyText = redactProviderSecrets(await res.text().catch(() => ''), secretsToScrub);
+        const bodyText = redactProviderSecrets(await readBody(), secretsToScrub);
         throw new RunnerProblemError({
           type: 'urn:agentic:problem:provider-request-failed',
           title: `Provider '${config.provider}' rejected request (${res.status})`,
@@ -473,28 +637,41 @@ export function createNativeProviderClient(options: {
         });
       }
 
-      const json = (await res.json()) as Record<string, unknown>;
-      const parsed = parseProviderResponse(json);
-      let rawToolCall: unknown;
+      const jsonText = await readBody();
+      let json: Record<string, unknown>;
       try {
-        rawToolCall = JSON.parse(parsed.contentText);
+        const payload: unknown = JSON.parse(jsonText);
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload))
+          throw new Error('Invalid provider response');
+        json = payload as Record<string, unknown>;
       } catch {
         throw new RunnerProblemError({
           type: 'urn:agentic:problem:invalid-model-output',
-          title: `Provider '${config.provider}' returned non-JSON tool payload`,
+          title: 'The configured provider returned an invalid JSON response',
           status: 422,
           category: 'quality',
-          code: 'INVALID_TOOL_CALL_JSON',
+          code: 'INVALID_PROVIDER_RESPONSE',
           retriable: false,
         });
       }
-
-      const latencyMs = Math.round((performance.now() - startMs) * 100) / 100;
+      const parsed = parseProviderResponse(json);
       const estimatedCostUsd = computeCostUsd(
         parsed.usage,
         parsed.usageStatus,
         config.pricingPerMillionTokens,
       );
+      let rawToolCall: unknown;
+      try {
+        rawToolCall = JSON.parse(parsed.contentText);
+      } catch {
+        throw new NativeProviderToolOutputError(
+          config.provider,
+          parsed.usageStatus === 'measured' ? parsed.usage.totalTokens : null,
+          estimatedCostUsd,
+        );
+      }
+
+      const latencyMs = Math.round((performance.now() - startMs) * 100) / 100;
 
       return {
         rawToolCall,
@@ -507,6 +684,7 @@ export function createNativeProviderClient(options: {
         modelId,
         latencyMs,
         dataProcessingLocation,
+        ...(typeof json.model === 'string' ? { reportedModelId: json.model } : {}),
       };
     }
   }
@@ -521,12 +699,19 @@ export function createNativeProviderClient(options: {
     const fetchInit: RequestInit = {
       method: 'GET',
       headers: buildAuthHeaders(),
+      redirect: 'error',
     };
     if (signal) {
       fetchInit.signal = signal;
     }
 
-    const res = await fetch(`${baseUrl}${path}`, fetchInit);
+    const res = config.directLoopback
+      ? await requestDirectLoopback(
+          `${baseUrl}${path}`,
+          buildAuthHeaders(),
+          signal ?? AbortSignal.timeout(config.requestTimeoutMs ?? 30_000),
+        )
+      : await fetch(`${baseUrl}${path}`, fetchInit);
     if (res.status === 401 || res.status === 403) {
       throw new RunnerProblemError({
         type: 'urn:agentic:problem:provider-auth-failed',

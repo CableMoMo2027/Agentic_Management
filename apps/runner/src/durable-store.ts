@@ -18,6 +18,7 @@ import {
   commandJournal,
   type DbActorContext,
   type EngDatabase,
+  type EngTransaction,
   eq,
   principals,
   runnerLeases,
@@ -109,34 +110,34 @@ export async function listDurableTasks(
   );
 }
 
-/**
- * Accepts a durable command into `eng.command_journal` guarded by active runner lease epoch
- * and scoped idempotency key. Rejects stale or expired leases with 409 STALE_LEASE_EPOCH.
- */
+function mapCommandReceipt(row: typeof commandJournal.$inferSelect): CommandReceipt {
+  return CommandReceiptSchema.parse({
+    id: row.id,
+    projectId: row.projectId,
+    taskId: row.taskId,
+    action: row.action,
+    state: row.state,
+    revision: row.revision,
+    leaseEpoch: row.leaseEpoch,
+    createdAt: row.createdAt.toISOString(),
+  });
+}
+
+/** Journals a command against the active lease and current task revision. */
 export async function submitDurableCommand(
-  db: EngDatabase,
+  db: EngDatabase | EngTransaction,
   actor: DbActorContext,
   deviceId: string,
   rawIdempotencyKey: string,
   input: SubmitCommandRequest,
+  executionMode?: 'local-model',
 ): Promise<CommandReceipt> {
   const idempotencyKey = IdempotencyKeySchema.parse(rawIdempotencyKey);
   const parsed = SubmitCommandRequestSchema.parse(input);
 
   return withActorTransaction(db, actor, async (tx) => {
-    const leaseRows = await tx
-      .select({
-        deviceId: runnerLeases.deviceId,
-        epoch: runnerLeases.epoch,
-        isActive: sql<boolean>`${runnerLeases.expiresAt} > now()`,
-      })
-      .from(runnerLeases)
-      .where(eq(runnerLeases.projectId, parsed.projectId))
-      .limit(1);
-
-    const lease = leaseRows[0];
-    if (!lease?.isActive || lease.deviceId !== deviceId || lease.epoch !== parsed.leaseEpoch) {
-      throw new RunnerProblemError({
+    const staleLease = () =>
+      new RunnerProblemError({
         type: 'urn:agentic:problem:stale-lease',
         title: 'Runner lease is missing, expired, or stale',
         status: 409,
@@ -144,25 +145,39 @@ export async function submitDurableCommand(
         code: 'STALE_LEASE_EPOCH',
         retriable: false,
       });
+    // A valid lease holder is the workspace owner who bound their own device.
+    const [lease] = await tx
+      .select({
+        deviceId: runnerLeases.deviceId,
+        epoch: runnerLeases.epoch,
+      })
+      .from(runnerLeases)
+      .where(eq(runnerLeases.projectId, parsed.projectId))
+      .for('share');
+    if (!lease || lease.deviceId !== deviceId || lease.epoch !== parsed.leaseEpoch) {
+      throw staleLease();
     }
+    const checkExpiry = async () => {
+      const [current] = await tx
+        .select({ isActive: sql<boolean>`${runnerLeases.expiresAt} > clock_timestamp()` })
+        .from(runnerLeases)
+        .where(eq(runnerLeases.projectId, parsed.projectId));
+      if (!current?.isActive) throw staleLease();
+    };
+    await checkExpiry();
 
-    const existing = await tx
-      .select()
-      .from(commandJournal)
-      .where(
-        and(
-          eq(commandJournal.projectId, parsed.projectId),
-          eq(commandJournal.principalId, actor.principalId),
-          eq(commandJournal.action, parsed.action),
-          eq(commandJournal.idempotencyKey, idempotencyKey),
-        ),
-      )
-      .limit(1);
-
-    const requestDigest = createHash('sha256').update(JSON.stringify(parsed)).digest('hex');
-
-    const prior = existing[0];
-    if (prior) {
+    const requestDigest = createHash('sha256')
+      .update(JSON.stringify(executionMode ? { ...parsed, executionMode } : parsed))
+      .digest('hex');
+    const commandScope = and(
+      eq(commandJournal.projectId, parsed.projectId),
+      eq(commandJournal.principalId, actor.principalId),
+      eq(commandJournal.action, parsed.action),
+      eq(commandJournal.idempotencyKey, idempotencyKey),
+    );
+    const getPrior = async (): Promise<CommandReceipt | undefined> => {
+      const [prior] = await tx.select().from(commandJournal).where(commandScope).limit(1);
+      if (!prior) return undefined;
       if (prior.requestDigest !== requestDigest) {
         throw new RunnerProblemError({
           type: 'urn:agentic:problem:idempotency-conflict',
@@ -173,19 +188,42 @@ export async function submitDurableCommand(
           retriable: false,
         });
       }
-      return CommandReceiptSchema.parse({
-        id: prior.id,
-        projectId: prior.projectId,
-        taskId: prior.taskId,
-        action: prior.action,
-        state: prior.state,
-        revision: prior.revision,
-        leaseEpoch: prior.leaseEpoch,
-        createdAt: prior.createdAt.toISOString(),
+      return mapCommandReceipt(prior);
+    };
+    const prior = await getPrior();
+    if (prior) return prior;
+
+    const [task] = await tx
+      .select({ revision: tasks.revision })
+      .from(tasks)
+      .where(and(eq(tasks.projectId, parsed.projectId), eq(tasks.id, parsed.taskId)))
+      .for('share');
+    if (!task) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:task-not-found',
+        title: 'Task not found in the selected project',
+        status: 404,
+        category: 'security',
+        code: 'TASK_NOT_FOUND',
+        retriable: false,
+      });
+    }
+    if (task.revision !== parsed.expectedRevision) {
+      // A concurrent acceptance may have finished while this transaction waited for the task.
+      await checkExpiry();
+      const concurrent = await getPrior();
+      if (concurrent) return concurrent;
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:task-revision-mismatch',
+        title: 'Task revision changed before the command was accepted',
+        status: 409,
+        category: 'permanent',
+        code: 'TASK_REVISION_MISMATCH',
+        retriable: false,
       });
     }
 
-    const inserted = await tx
+    const [inserted] = await tx
       .insert(commandJournal)
       .values({
         id: randomUUID(),
@@ -201,23 +239,21 @@ export async function submitDurableCommand(
         expiresAt: sql`now() + interval '1 hour'`,
         receipt: { acceptedByDeviceId: deviceId },
       })
+      .onConflictDoNothing({
+        target: [
+          commandJournal.projectId,
+          commandJournal.principalId,
+          commandJournal.action,
+          commandJournal.idempotencyKey,
+        ],
+      })
       .returning();
 
-    const row = inserted[0];
-    if (!row) {
-      throw new Error('Failed to persist command journal entry');
-    }
-
-    return CommandReceiptSchema.parse({
-      id: row.id,
-      projectId: row.projectId,
-      taskId: row.taskId,
-      action: row.action,
-      state: row.state,
-      revision: row.revision,
-      leaseEpoch: row.leaseEpoch,
-      createdAt: row.createdAt.toISOString(),
-    });
+    await checkExpiry();
+    if (inserted) return mapCommandReceipt(inserted);
+    const concurrent = await getPrior();
+    if (concurrent) return concurrent;
+    throw new Error('Could not reconcile the existing command journal entry');
   });
 }
 
@@ -230,17 +266,7 @@ export async function getDurableCommand(
     tx.select().from(commandJournal).where(eq(commandJournal.id, commandId)).limit(1),
   );
   const row = rows[0];
-  if (!row) return null;
-  return CommandReceiptSchema.parse({
-    id: row.id,
-    projectId: row.projectId,
-    taskId: row.taskId,
-    action: row.action,
-    state: row.state,
-    revision: row.revision,
-    leaseEpoch: row.leaseEpoch,
-    createdAt: row.createdAt.toISOString(),
-  });
+  return row ? mapCommandReceipt(row) : null;
 }
 
 export async function persistRunCheckpoint(

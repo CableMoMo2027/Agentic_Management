@@ -7,6 +7,7 @@ import {
   sql,
   withActorTransaction,
 } from '@agentic-management/database';
+import { sandboxDockerEnvironment } from './docker-sandbox.js';
 import { RunnerProblemError } from './errors.js';
 
 export type CircuitState = 'closed' | 'open' | 'half_open';
@@ -352,9 +353,22 @@ export class HostSleepGuard {
 /**
  * Verifies that an ephemeral sandbox container is completely absent after termination (`SB-07`).
  */
-export function verifyContainerAbsent(containerName: string): boolean {
-  const res = spawnSync('docker', ['ps', '-a', '-q', '--filter', `name=^/${containerName}$`], {
-    encoding: 'utf8',
-  });
+export function verifyContainerAbsent(containerName: string, dockerHost?: string): boolean {
+  const res = spawnSync(
+    'docker',
+    [
+      ...(dockerHost ? ['--host', dockerHost] : []),
+      'ps',
+      '-a',
+      '-q',
+      '--filter',
+      `name=^/${containerName}$`,
+    ],
+    {
+      encoding: 'utf8',
+      timeout: 3000,
+      env: sandboxDockerEnvironment(),
+    },
+  );
   return res.status === 0 && (res.stdout ?? '').trim() === '';
 }

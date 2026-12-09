@@ -2,15 +2,19 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { PtyAckRequestSchema } from '@agentic-management/config';
 import {
+  BindLocalRepositorySchema,
   CreateTaskRequestSchema,
   IdempotencyKeySchema,
+  LocalApprovalDecisionSchema,
+  LocalExecutionRequestSchema,
+  LocalOfficeActivityVersionSchema,
   ProblemSchema,
   SubmitCommandRequestSchema,
   UuidSchema,
 } from '@agentic-management/contracts';
 import type { DbActorContext, EngDatabase } from '@agentic-management/database';
 import { createLogger, type Logger } from '@agentic-management/observability';
-import { decideHumanApproval } from './delivery-workflow.js';
+import { decideHumanApproval, listLocalApprovalInbox } from './delivery-workflow.js';
 import { verifyDeviceGrant } from './device-trust.js';
 import {
   createDurableTask,
@@ -31,12 +35,19 @@ import {
   type PtyTransportMode,
   ScopedPtySessionManager,
 } from './local-pty-session.js';
+import {
+  LocalRepositoryExecution,
+  type LocalRepositoryExecutionOptions,
+} from './local-repository-execution.js';
+import { type LocalExecutionFixtureOptions, LocalTaskExecution } from './local-task-execution.js';
 
 export interface LocalRunnerServerOptions {
   readonly db: EngDatabase;
   readonly port?: number;
   readonly allowedOrigins: readonly string[];
   readonly verifyBearer: (authorizationHeader: string | undefined) => Promise<DbActorContext>;
+  readonly executionFixture?: LocalExecutionFixtureOptions;
+  readonly executionRepositories?: LocalRepositoryExecutionOptions;
   readonly resolveTaskWorktree?: (taskId: string, actor: DbActorContext) => Promise<string | null>;
   /** Server-side PTY interactive grant resolver (never trusted from client request body). */
   readonly resolvePtyGrant?: (
@@ -125,6 +136,12 @@ export async function startLocalRunnerServer(
   const logger = options.logger ?? createLogger({ service: 'agentic-runner-http' });
   const allowedOriginSet = new Set(options.allowedOrigins);
   const ptyManager = new ScopedPtySessionManager();
+  const execution = options.executionFixture
+    ? new LocalTaskExecution(options.db, options.executionFixture, logger)
+    : null;
+  const repositories = options.executionRepositories
+    ? new LocalRepositoryExecution(options.db, options.executionRepositories, logger)
+    : null;
   let boundPort = 0;
 
   const server = createServer(async (req, res) => {
@@ -240,6 +257,150 @@ export async function startLocalRunnerServer(
       const url = new URL(req.url ?? '/', `http://127.0.0.1:${boundPort}`);
       const pathname = url.pathname;
       const method = req.method ?? 'GET';
+
+      const repositoryMatch = /^\/v1\/projects\/([^/]+)\/repository$/.exec(pathname);
+      if (repositoryMatch && (method === 'GET' || method === 'PUT')) {
+        res.setHeader('cache-control', 'no-store');
+        const projectId = UuidSchema.safeParse(repositoryMatch[1]);
+        if (repositories && projectId.success) {
+          const binding =
+            method === 'PUT' ? BindLocalRepositorySchema.safeParse(await readJsonBody(req)) : null;
+          if (binding && !binding.success) {
+            throw new RunnerProblemError({
+              type: 'urn:agentic:problem:invalid-repository-binding',
+              title: 'A registered repository ID is required',
+              status: 400,
+              category: 'permanent',
+              code: 'INVALID_REPOSITORY_BINDING',
+              retriable: false,
+            });
+          }
+          sendJson(
+            res,
+            200,
+            await repositories.selection(actor, projectId.data, binding?.data.repositoryId),
+          );
+          return;
+        }
+      }
+
+      const officeMatch = /^\/v1\/projects\/([^/]+)\/office-activity$/.exec(pathname);
+      if (officeMatch && method === 'GET') {
+        res.setHeader('cache-control', 'no-store');
+        const projectId = UuidSchema.safeParse(officeMatch[1]);
+        const executor =
+          projectId.success &&
+          (execution?.accepts(projectId.data)
+            ? execution
+            : await repositories?.executor(actor, projectId.data));
+        if (!projectId.success || !executor) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:execution-unavailable',
+            title: 'Local execution is unavailable for this project',
+            status: 404,
+            category: 'security',
+            code: 'EXECUTION_UNAVAILABLE',
+            retriable: false,
+          });
+        }
+        const after = LocalOfficeActivityVersionSchema.safeParse(url.searchParams.get('after'));
+        const generation = executor.officeActivityGeneration;
+        let snapshot = await executor.officeActivity(actor);
+        if (after.success && snapshot.version === after.data) {
+          const closed = new AbortController();
+          const cancelWait = () => closed.abort();
+          res.once('close', cancelWait);
+          if (res.destroyed) cancelWait();
+          try {
+            await executor.waitForOfficeActivity(generation, closed.signal);
+          } finally {
+            res.off('close', cancelWait);
+          }
+          if (closed.signal.aborted) return;
+          const current = await options.verifyBearer(req.headers.authorization).catch(() => null);
+          if (current?.principalId !== actor.principalId || current.issuer !== actor.issuer) {
+            throw new RunnerProblemError({
+              type: 'urn:agentic:problem:unauthorized',
+              title: 'Authentication required',
+              status: 401,
+              category: 'security',
+              code: 'AUTH_INVALID_TOKEN',
+              retriable: false,
+            });
+          }
+          await verifyDeviceGrant(options.db, actor, grantHeader, 'runner:local');
+          if (!execution?.accepts(projectId.data))
+            await repositories?.executor(actor, projectId.data);
+          snapshot = await executor.officeActivity(actor);
+        }
+        if (!res.destroyed) sendJson(res, 200, snapshot);
+        return;
+      }
+
+      const executionMatch = /^\/v1\/projects\/([^/]+)\/tasks\/([^/]+)\/execution(\/diff)?$/.exec(
+        pathname,
+      );
+      if (executionMatch && (method === 'GET' || (method === 'POST' && !executionMatch[3]))) {
+        res.setHeader('cache-control', 'no-store');
+        const projectId = UuidSchema.safeParse(executionMatch[1]);
+        const taskId = UuidSchema.safeParse(executionMatch[2]);
+        const executor =
+          projectId.success &&
+          (execution?.accepts(projectId.data)
+            ? execution
+            : await repositories?.executor(actor, projectId.data));
+        if (!taskId.success || !executor) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:execution-unavailable',
+            title: 'Local execution is unavailable for this project',
+            status: 404,
+            category: 'security',
+            code: 'EXECUTION_UNAVAILABLE',
+            retriable: false,
+          });
+        }
+        if (method === 'GET') {
+          sendJson(
+            res,
+            200,
+            executionMatch[3]
+              ? await executor.diff(actor, taskId.data)
+              : await executor.status(actor, taskId.data),
+          );
+          return;
+        }
+        const input = LocalExecutionRequestSchema.safeParse(await readJsonBody(req));
+        const key = IdempotencyKeySchema.safeParse(req.headers['idempotency-key']);
+        if (!input.success || !key.success) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:invalid-execution-request',
+            title: 'Execution requires an action, revision and idempotency key',
+            status: 400,
+            category: 'permanent',
+            code: 'INVALID_EXECUTION_REQUEST',
+            retriable: false,
+          });
+        }
+        const assertAuthority = async () => {
+          const currentActor = await options.verifyBearer(req.headers.authorization);
+          if (
+            currentActor.principalId !== actor.principalId ||
+            currentActor.issuer !== actor.issuer ||
+            Date.now() >= grant.exp * 1000
+          )
+            throw new Error('Local execution grant expired or changed');
+        };
+        const receipt = await executor.submit(
+          actor,
+          grant.deviceId,
+          taskId.data,
+          key.data,
+          input.data,
+          assertAuthority,
+        );
+        sendJson(res, 202, receipt);
+        return;
+      }
 
       // Route: GET/POST /v1/projects/:projectId/tasks
       const projectTasksMatch = /^\/v1\/projects\/([^/]+)\/tasks$/.exec(pathname);
@@ -529,6 +690,8 @@ export async function startLocalRunnerServer(
           taskId: taskId.data,
           worktreeRoot: worktreePath,
           principalId: actor.principalId,
+          deviceId: grant.deviceId,
+          verifyAuthority: () => verifyDeviceGrant(options.db, actor, grantHeader),
           interactiveGrant: requestedGrant,
           transportMode,
           e2eeVerified: serverE2eeVerified,
@@ -564,16 +727,24 @@ export async function startLocalRunnerServer(
               retriable: false,
             });
           }
-          ptyManager.writeInput(sessionId.data, actor.principalId, rawBody.data);
+          ptyManager.writeInput(sessionId.data, actor.principalId, rawBody.data, grant.deviceId);
           sendJson(res, 202, { accepted: true });
           return;
         }
         if (op === 'output' && method === 'GET') {
-          sendJson(res, 200, ptyManager.readOutput(sessionId.data, actor.principalId));
+          sendJson(
+            res,
+            200,
+            ptyManager.readOutput(sessionId.data, actor.principalId, grant.deviceId),
+          );
           return;
         }
         if (op === 'cancel' && method === 'POST') {
-          sendJson(res, 200, ptyManager.cancelSession(sessionId.data, actor.principalId));
+          sendJson(
+            res,
+            200,
+            await ptyManager.cancelSession(sessionId.data, actor.principalId, grant.deviceId),
+          );
           return;
         }
       }
@@ -607,6 +778,7 @@ export async function startLocalRunnerServer(
           sessionId.data,
           actor,
           parsedBody.data.bytesConsumed,
+          grant.deviceId,
         );
         sendJson(res, 200, ackResult);
         return;
@@ -634,6 +806,30 @@ export async function startLocalRunnerServer(
         return;
       }
 
+      const inboxMatch = /^\/v1\/runner\/projects\/([^/]+)\/approvals$/.exec(pathname);
+      if (inboxMatch && method === 'GET') {
+        const projectId = UuidSchema.safeParse(inboxMatch[1]);
+        const rawApprovalId = url.searchParams.get('approvalId');
+        const approvalId = UuidSchema.optional().safeParse(rawApprovalId ?? undefined);
+        if (!projectId.success || !approvalId.success) {
+          throw new RunnerProblemError({
+            type: 'urn:agentic:problem:validation-error',
+            title: 'Invalid project or approval ID',
+            status: 400,
+            category: 'permanent',
+            code: 'INVALID_APPROVAL_PARAMS',
+            retriable: false,
+          });
+        }
+        res.setHeader('cache-control', 'no-store');
+        sendJson(
+          res,
+          200,
+          await listLocalApprovalInbox(options.db, actor, projectId.data, approvalId.data),
+        );
+        return;
+      }
+
       // POST /v1/runner/projects/:projectId/approvals/:approvalId/decide
       const approvalMatch = /^\/v1\/runner\/projects\/([^/]+)\/approvals\/([^/]+)\/decide$/.exec(
         pathname,
@@ -651,11 +847,8 @@ export async function startLocalRunnerServer(
             retriable: false,
           });
         }
-        const rawBody = (await readJsonBody(req)) as Record<string, unknown>;
-        if (
-          typeof rawBody.expectedActionDigest !== 'string' ||
-          (rawBody.decision !== 'approved' && rawBody.decision !== 'rejected')
-        ) {
+        const input = LocalApprovalDecisionSchema.safeParse(await readJsonBody(req));
+        if (!input.success) {
           throw new RunnerProblemError({
             type: 'urn:agentic:problem:validation-error',
             title:
@@ -669,9 +862,10 @@ export async function startLocalRunnerServer(
         const decided = await decideHumanApproval(options.db, actor, {
           projectId: projectId.data,
           approvalId: approvalId.data,
-          expectedActionDigest: rawBody.expectedActionDigest,
-          decision: rawBody.decision,
+          ...input.data,
+          device: { id: grant.deviceId, expiresAtSeconds: grant.exp },
         });
+        res.setHeader('cache-control', 'no-store');
         sendJson(res, 200, decided);
         return;
       }
@@ -722,12 +916,17 @@ export async function startLocalRunnerServer(
     server,
     port: boundPort,
     baseUrl: `http://127.0.0.1:${boundPort}`,
-    close: () => {
-      ptyManager.closeAll();
-      return new Promise<void>((resolveClose, rejectClose) => {
+    close: async () => {
+      const httpClosed = new Promise<void>((resolveClose, rejectClose) => {
         server.close((err) => (err ? rejectClose(err) : resolveClose()));
         server.closeAllConnections?.();
       });
+      await Promise.all([
+        httpClosed,
+        ptyManager.closeAll(),
+        execution?.close(),
+        repositories?.close(),
+      ]);
     },
   };
 }

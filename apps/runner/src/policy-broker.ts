@@ -190,14 +190,19 @@ export function authorizeToolInvocation(req: ToolAuthorizationRequest): {
 export function sanitizeToolOutput(
   raw: string,
   maxInlineBytes = 32 * 1024,
+  retain: 'start' | 'end' = 'start',
 ): { readonly text: string; readonly truncated: boolean } {
   const redacted = redactSecretString(raw);
   const buf = Buffer.from(redacted, 'utf8');
   if (buf.length <= maxInlineBytes) {
     return { text: redacted, truncated: false };
   }
+  const text =
+    retain === 'end'
+      ? `[OUTPUT_TRUNCATED]\n${buf.subarray(buf.length - maxInlineBytes).toString('utf8')}`
+      : `${buf.subarray(0, maxInlineBytes).toString('utf8')}\n[OUTPUT_TRUNCATED]`;
   return {
-    text: `${buf.subarray(0, maxInlineBytes).toString('utf8')}\n[OUTPUT_TRUNCATED]`,
+    text,
     truncated: true,
   };
 }

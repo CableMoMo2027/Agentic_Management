@@ -1,4 +1,16 @@
-import { type Problem, ProblemSchema } from '@agentic-management/contracts';
+import {
+  CommandReceiptSchema,
+  type LocalApprovalDecision,
+  LocalApprovalInboxSchema,
+  LocalApprovalRecordSchema,
+  type LocalExecutionRequest,
+  LocalExecutionStatusSchema,
+  LocalOfficeActivitySchema,
+  LocalRepositorySelectionSchema,
+  LocalRunDiffSchema,
+  type Problem,
+  ProblemSchema,
+} from '@agentic-management/contracts';
 
 export interface LocalTreeEntry {
   readonly relativePath: string;
@@ -101,7 +113,21 @@ export interface LocalEditorClientOptions {
   readonly getAccessToken: () => string | null;
   readonly getDeviceGrant: () => string | null;
   readonly fetchImpl?: typeof fetch;
+  readonly onSessionRejected?: () => void;
+  readonly isCurrentSession?: () => boolean;
 }
+
+const SESSION_REJECTION_CODES = new Set([
+  'AUTH_INVALID_TOKEN',
+  'DEVICE_GRANT_MISSING',
+  'DEVICE_GRANT_MALFORMED',
+  'DEVICE_GRANT_INVALID',
+  'DEVICE_GRANT_SCOPE_MISMATCH',
+  'DEVICE_UNPAIRED',
+  'DEVICE_REVOKED',
+  'DEVICE_GRANT_EXPIRED',
+  'DEVICE_SIGNATURE_INVALID',
+]);
 
 export class LocalEditorProblemError extends Error {
   readonly problem: Problem;
@@ -120,7 +146,14 @@ export class LocalEditorProblemError extends Error {
 export function createLocalEditorClient(options: LocalEditorClientOptions) {
   const fetchFn = options.fetchImpl ?? fetch;
 
-  async function requestJson<T>(path: string, init: RequestInit): Promise<T> {
+  async function requestJson<T>(
+    path: string,
+    init: RequestInit,
+    lifecycle: 'scoped' | 'attach' | 'cancel' = 'scoped',
+  ): Promise<T> {
+    if (lifecycle !== 'cancel' && options.isCurrentSession && !options.isCurrentSession()) {
+      throw new Error('Local Runner session changed.');
+    }
     const headers = new Headers(init.headers);
     headers.set('accept', 'application/json');
     const token = options.getAccessToken();
@@ -139,25 +172,99 @@ export function createLocalEditorClient(options: LocalEditorClientOptions) {
     });
 
     const payload: unknown = await res.json();
+    if (lifecycle === 'scoped' && options.isCurrentSession && !options.isCurrentSession()) {
+      throw new Error('Local Runner session changed.');
+    }
     if (!res.ok) {
-      throw new LocalEditorProblemError(ProblemSchema.parse(payload));
+      const problem = ProblemSchema.parse(payload);
+      if (SESSION_REJECTION_CODES.has(problem.code)) options.onSessionRejected?.();
+      throw new LocalEditorProblemError(problem);
     }
     return payload as T;
   }
 
   return {
-    async listTree(taskId: string): Promise<readonly LocalTreeEntry[]> {
+    async repositorySelection(projectId: string, signal: AbortSignal, repositoryId?: string) {
+      return LocalRepositorySelectionSchema.parse(
+        await requestJson(`/v1/projects/${projectId}/repository`, {
+          method: repositoryId ? 'PUT' : 'GET',
+          signal,
+          cache: 'no-store',
+          ...(repositoryId
+            ? {
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ repositoryId }),
+              }
+            : {}),
+        }),
+      );
+    },
+
+    async getOfficeActivity(projectId: string, signal: AbortSignal, after?: string) {
+      const cursor = after ? `?after=${encodeURIComponent(after)}` : '';
+      return LocalOfficeActivitySchema.parse(
+        await requestJson(`/v1/projects/${projectId}/office-activity${cursor}`, {
+          method: 'GET',
+          signal,
+          cache: 'no-store',
+        }),
+      );
+    },
+
+    async getExecutionDiff(projectId: string, taskId: string, signal: AbortSignal) {
+      return LocalRunDiffSchema.parse(
+        await requestJson(`/v1/projects/${projectId}/tasks/${taskId}/execution/diff`, {
+          method: 'GET',
+          signal,
+          cache: 'no-store',
+        }),
+      );
+    },
+
+    async getExecution(projectId: string, taskId: string, signal: AbortSignal) {
+      return LocalExecutionStatusSchema.parse(
+        await requestJson(`/v1/projects/${projectId}/tasks/${taskId}/execution`, {
+          method: 'GET',
+          signal,
+          cache: 'no-store',
+        }),
+      );
+    },
+
+    async submitExecution(
+      projectId: string,
+      taskId: string,
+      request: LocalExecutionRequest,
+      key: string,
+      signal: AbortSignal,
+    ) {
+      return CommandReceiptSchema.parse(
+        await requestJson(`/v1/projects/${projectId}/tasks/${taskId}/execution`, {
+          method: 'POST',
+          signal,
+          cache: 'no-store',
+          headers: { 'content-type': 'application/json', 'idempotency-key': key },
+          body: JSON.stringify(request),
+        }),
+      );
+    },
+
+    async listTree(taskId: string, signal?: AbortSignal): Promise<readonly LocalTreeEntry[]> {
       const data = await requestJson<{ items: LocalTreeEntry[] }>(
         `/v1/runner/tasks/${encodeURIComponent(taskId)}/tree`,
-        { method: 'GET' },
+        { method: 'GET', ...(signal ? { signal } : {}) },
       );
       return data.items;
     },
 
-    async readFile(taskId: string, relativePath: string): Promise<LocalFileDocument> {
+    async readFile(
+      taskId: string,
+      relativePath: string,
+      signal?: AbortSignal,
+    ): Promise<LocalFileDocument> {
       return requestJson<LocalFileDocument>(
         `/v1/runner/tasks/${encodeURIComponent(taskId)}/file?path=${encodeURIComponent(relativePath)}`,
-        { method: 'GET' },
+        { method: 'GET', ...(signal ? { signal } : {}) },
       );
     },
 
@@ -179,9 +286,10 @@ export function createLocalEditorClient(options: LocalEditorClientOptions) {
       );
     },
 
-    async getDiff(taskId: string): Promise<LocalWorktreeDiff> {
+    async getDiff(taskId: string, signal?: AbortSignal): Promise<LocalWorktreeDiff> {
       return requestJson<LocalWorktreeDiff>(`/v1/runner/tasks/${encodeURIComponent(taskId)}/diff`, {
         method: 'GET',
+        ...(signal ? { signal } : {}),
       });
     },
 
@@ -193,11 +301,15 @@ export function createLocalEditorClient(options: LocalEditorClientOptions) {
         readonly e2eeVerified?: boolean;
       },
     ): Promise<LocalPtySession> {
-      return requestJson<LocalPtySession>(`/v1/runner/tasks/${encodeURIComponent(taskId)}/pty`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(input),
-      });
+      return requestJson<LocalPtySession>(
+        `/v1/runner/tasks/${encodeURIComponent(taskId)}/pty`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(input),
+        },
+        'attach',
+      );
     },
 
     async writePtyInput(sessionId: string, data: string): Promise<{ readonly accepted: boolean }> {
@@ -229,6 +341,7 @@ export function createLocalEditorClient(options: LocalEditorClientOptions) {
       return requestJson<LocalPtySession>(
         `/v1/runner/pty/${encodeURIComponent(sessionId)}/cancel`,
         { method: 'POST' },
+        'cancel',
       );
     },
 
@@ -239,21 +352,36 @@ export function createLocalEditorClient(options: LocalEditorClientOptions) {
       );
     },
 
+    async getApprovalInbox(projectId: string, signal: AbortSignal, approvalId?: string) {
+      const query = approvalId ? `?approvalId=${encodeURIComponent(approvalId)}` : '';
+      return LocalApprovalInboxSchema.parse(
+        await requestJson(
+          `/v1/runner/projects/${encodeURIComponent(projectId)}/approvals${query}`,
+          {
+            method: 'GET',
+            signal,
+            cache: 'no-store',
+          },
+        ),
+      );
+    },
+
     async decideApproval(
       projectId: string,
       approvalId: string,
-      input: {
-        readonly expectedActionDigest: string;
-        readonly decision: 'approved' | 'rejected';
-      },
-    ): Promise<LocalApprovalDecisionResult> {
-      return requestJson<LocalApprovalDecisionResult>(
-        `/v1/runner/projects/${encodeURIComponent(projectId)}/approvals/${encodeURIComponent(approvalId)}/decide`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(input),
-        },
+      input: LocalApprovalDecision,
+      signal?: AbortSignal,
+    ) {
+      return LocalApprovalRecordSchema.parse(
+        await requestJson(
+          `/v1/runner/projects/${encodeURIComponent(projectId)}/approvals/${encodeURIComponent(approvalId)}/decide`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(input),
+            ...(signal ? { signal } : {}),
+          },
+        ),
       );
     },
   };

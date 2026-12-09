@@ -9,6 +9,7 @@ export interface WorkspaceTaskOption {
   readonly title: string;
   readonly state: string;
   readonly revision: number;
+  readonly worktreePending?: boolean;
   readonly interactiveGrant?: 'read_only' | 'write';
 }
 
@@ -65,7 +66,7 @@ export interface WorkspaceEditorState {
   readonly setTree: (tree: readonly LocalTreeEntry[]) => void;
   readonly openDocument: (doc: LocalFileDocument) => void;
   readonly updateDraft: (nextContent: string) => void;
-  readonly markSaved: (newDigest: string, diff: LocalWorktreeDiff) => void;
+  readonly markSaved: (newDigest: string, diff: LocalWorktreeDiff, savedContent?: string) => void;
   readonly setConflict: (message: string) => void;
   readonly setDiff: (diff: LocalWorktreeDiff | null) => void;
   readonly setViewMode: (mode: 'code' | 'diff' | 'terminal') => void;
@@ -89,20 +90,24 @@ export interface WorkspaceEditorState {
   ) => void;
 }
 
-const INITIAL_PRIVATE_STATE = {
-  selectedTaskId: null as string | null,
-  tasks: [] as readonly WorkspaceTaskOption[],
+const INITIAL_TASK_STATE = {
   tree: [] as readonly LocalTreeEntry[],
   openFile: null as LocalFileDocument | null,
   draftContent: '',
   isDirty: false,
   conflictMessage: null as string | null,
   diff: null as LocalWorktreeDiff | null,
-  viewMode: 'code' as 'code' | 'diff' | 'terminal',
   errorMessage: null as string | null,
+  pendingApprovalModal: null as PendingApprovalModalState | null,
+};
+
+const INITIAL_PRIVATE_STATE = {
+  ...INITIAL_TASK_STATE,
+  selectedTaskId: null as string | null,
+  tasks: [] as readonly WorkspaceTaskOption[],
+  viewMode: 'code' as 'code' | 'diff' | 'terminal',
   activeChannels: [] as readonly string[],
   notifications: [] as readonly AccessibleNotification[],
-  pendingApprovalModal: null as PendingApprovalModalState | null,
 };
 
 export function mapWorkspaceShortcut(input: {
@@ -140,11 +145,13 @@ export const useWorkspaceEditorStore = create<WorkspaceEditorState>((set, get) =
       }
       const nextEpoch =
         prev.activeWorkspaceId === null ? prev.workspaceEpoch + 1 : prev.workspaceEpoch;
+      const selectedTask = tasks.find((task) => task.id === prev.selectedTaskId);
       return {
+        ...(!selectedTask ? INITIAL_TASK_STATE : {}),
         activeWorkspaceId: workspaceId,
         workspaceEpoch: nextEpoch,
         tasks,
-        selectedTaskId: prev.selectedTaskId ?? tasks[0]?.id ?? null,
+        selectedTaskId: selectedTask?.id ?? tasks[0]?.id ?? null,
       };
     }),
 
@@ -156,14 +163,8 @@ export const useWorkspaceEditorStore = create<WorkspaceEditorState>((set, get) =
 
   selectTask: (taskId) =>
     set({
+      ...INITIAL_TASK_STATE,
       selectedTaskId: taskId,
-      tree: [],
-      openFile: null,
-      draftContent: '',
-      isDirty: false,
-      conflictMessage: null,
-      diff: null,
-      errorMessage: null,
     }),
 
   setTree: (tree) => set({ tree, errorMessage: null }),
@@ -183,12 +184,12 @@ export const useWorkspaceEditorStore = create<WorkspaceEditorState>((set, get) =
       isDirty: prev.openFile ? nextContent !== prev.openFile.content : false,
     })),
 
-  markSaved: (newDigest, diff) =>
+  markSaved: (newDigest, diff, savedContent) =>
     set((prev) => ({
       openFile: prev.openFile
-        ? { ...prev.openFile, content: prev.draftContent, digest: newDigest }
+        ? { ...prev.openFile, content: savedContent ?? prev.draftContent, digest: newDigest }
         : null,
-      isDirty: false,
+      isDirty: savedContent !== undefined && prev.draftContent !== savedContent,
       conflictMessage: null,
       diff,
       errorMessage: null,

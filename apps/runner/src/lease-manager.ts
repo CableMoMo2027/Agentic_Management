@@ -4,6 +4,7 @@ import {
   type DbActorContext,
   devices,
   type EngDatabase,
+  type EngTransaction,
   eq,
   isNull,
   runnerLeases,
@@ -26,7 +27,7 @@ export interface RunnerLease {
  * without ever deleting rows from `eng.runner_leases`.
  */
 export async function acquireOrRenewLease(
-  db: EngDatabase,
+  db: EngDatabase | EngTransaction,
   actor: DbActorContext,
   projectId: string,
   deviceId: string,

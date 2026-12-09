@@ -67,9 +67,34 @@ bun run dev:preflight
 # Start local PostgreSQL 16 (required; dev:stack fails closed if DB is down)
 docker compose -f infra/compose/docker-compose.full-local.yml up -d
 
-# Start Local Runner (127.0.0.1:4100) + Virtual Office (127.0.0.1:4200) + Web UI (127.0.0.1:3000)
+# Start Core API (4000), Local Runner (4100), Virtual Office (4200), and Web UI (3000)
 bun run dev:stack
 ```
+
+Check Core API readiness at `GET /v1/healthz` on port `4000`. Open the local pairing URL in `.agentic-dev/session.json` to load Workspace, Project and Task records from the API. The launcher accepts a loopback PostgreSQL URI without query options and seeds a labeled development catalog in local PostgreSQL and maps only its development task to the selected worktree. Restart the launcher to renew an expired development session.
+
+
+### Run a task against an authorized local repository
+
+Create a local JSON registry outside tracked files. Give each repository a unique UUID, a display name and an absolute path to its Git root.
+
+```json
+[
+  { "id": "82750a7e-5f69-412b-aa38-76b3cd907504", "name": "My project", "path": "C:/code/my-project" }
+]
+```
+
+Set `AGENTIC_DEV_REPOSITORY_REGISTRY` to the registry file and start `bun run dev:stack` with local PostgreSQL and Docker running. The repository check uses the cached `postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d` image. Open the current pairing URL, then create a project or select an unbound one, choose the repository, and select **Link repository**. Create a task draft and use **Start fixture run**. The run panel shows the sandbox result and **View run diff**.
+
+The Runner works from a private copy of committed history. A fresh `git init` repository is supported through a private empty baseline. The source checkout, its index and its untracked files stay in place. The registry accepts standard local Git checkouts and rejects linked worktrees, network paths and alternate object stores. This deterministic validation is part of PI-06. Live provider verification is PI-07.
+
+### Enable the bounded local model path
+
+Set `AGENTIC_DEV_LOCAL_MODEL_CONFIG` to a local JSON file containing `baseUrl`, `modelId`, and `nodeImage`. Use an HTTP origin such as `http://127.0.0.1:11371` with an OpenAI-compatible local server and a cached official Node image pinned by digest. The Runner appends the API path. Each repository that enables the model adds `"localModelScope": { "sourceFile": "math.mjs", "testFile": "math.test.mjs" }` to its local registry entry. The two files must be separate.
+
+Add `"verifiedOfflineInference": true` only after verifying that the model server performs inference on this machine without upstream network access, paid credits, or a subscription quota. A loopback address alone can point to a relay. The Runner disables model execution when the setting is missing or invalid. Fixture execution remains available.
+
+After restarting the stack and pairing, use **Start local model run** for a draft in the registered project. The Runner requests one edit to the authorized source file and executes the fixed Node test in the read-only local Docker sandbox. The run panel records the diff, test status, measured token usage when available, and the failure code when the provider or test rejects the run.
 
 ### Full verification & integration commands
 

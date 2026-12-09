@@ -2,7 +2,7 @@ import { UuidSchema } from '@agentic-management/contracts';
 import type { Logger } from '@agentic-management/observability';
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
-import { jwtVerify } from 'jose';
+import { jwtVerify, SignJWT } from 'jose';
 import { ProblemException } from './problem.js';
 
 export const AUTH_CONFIG_TOKEN = Symbol('AUTH_CONFIG_TOKEN');
@@ -22,6 +22,21 @@ export interface AuthenticatedPrincipal {
 
 export interface AuthenticatedFastifyRequest extends FastifyRequest {
   principal?: AuthenticatedPrincipal;
+}
+
+export function issueLocalDevelopmentToken(
+  principalId: string,
+  config: JwtAuthConfig,
+  expiresAt: number,
+): Promise<string> {
+  return new SignJWT({})
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuer(config.issuer)
+    .setAudience(config.audience)
+    .setSubject(UuidSchema.parse(principalId))
+    .setIssuedAt()
+    .setExpirationTime(expiresAt)
+    .sign(config.hmacSecret);
 }
 
 export async function verifyBearerJwt(

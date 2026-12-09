@@ -5,6 +5,7 @@ import { DATABASE_SCHEMAS } from '@agentic-management/database';
 export { type CreateApiAppOptions, createApiApp } from './app.js';
 export {
   type AuthenticatedPrincipal,
+  issueLocalDevelopmentToken,
   type JwtAuthConfig,
   verifyBearerJwt,
 } from './auth.js';

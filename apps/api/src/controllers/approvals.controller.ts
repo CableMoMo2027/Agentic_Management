@@ -4,9 +4,11 @@ import {
   approvals,
   asc,
   auditEvents,
+  canDecideProjectApproval,
   type EngDatabase,
   eq,
   idempotencyKeys,
+  principals,
   sql,
   tasks,
   withActorTransaction,
@@ -153,11 +155,31 @@ export class ApprovalsController {
     const correlationId = randomUUID();
 
     const resolved = await withActorTransaction(this.db, actor, async (tx) => {
+      const [principal] = await tx
+        .select({ kind: principals.actorKind })
+        .from(principals)
+        .where(eq(principals.id, actor.principalId));
+      if (principal?.kind !== 'human') {
+        throw new ProblemException({
+          type: 'urn:agentic:problem:human-approver-required',
+          title: 'An authenticated human is required',
+          status: 403,
+          category: 'security',
+          code: 'HUMAN_APPROVER_REQUIRED',
+          retriable: false,
+        });
+      }
       const taskRows = await tx
-        .select({ id: tasks.id, projectId: tasks.projectId })
+        .select({
+          id: tasks.id,
+          projectId: tasks.projectId,
+          revision: tasks.revision,
+          state: tasks.state,
+          cancelIntent: tasks.cancelIntent,
+        })
         .from(tasks)
         .where(eq(tasks.id, taskId))
-        .limit(1);
+        .for('update');
 
       const task = taskRows[0];
       if (!task) {
@@ -167,6 +189,19 @@ export class ApprovalsController {
           status: 403,
           category: 'security',
           code: 'TASK_ACCESS_DENIED',
+          retriable: false,
+        });
+      }
+      const permission = await tx.execute<{ allowed: boolean }>(
+        sql`select (${canDecideProjectApproval(task.projectId)}) as allowed`,
+      );
+      if (!permission.rows[0]?.allowed) {
+        throw new ProblemException({
+          type: 'urn:agentic:problem:approval-permission-denied',
+          title: 'Project approval permission is required',
+          status: 403,
+          category: 'security',
+          code: 'APPROVAL_PERMISSION_DENIED',
           retriable: false,
         });
       }
@@ -218,10 +253,16 @@ export class ApprovalsController {
           revision: approvals.revision,
           state: approvals.state,
           expiresAt: approvals.expiresAt,
-          isExpired: sql<boolean>`${approvals.expiresAt} <= now()`,
+          isExpired: sql<boolean>`${approvals.expiresAt} <= clock_timestamp()`,
         })
         .from(approvals)
-        .where(and(eq(approvals.id, approvalId), eq(approvals.taskId, taskId)))
+        .where(
+          and(
+            eq(approvals.id, approvalId),
+            eq(approvals.taskId, taskId),
+            eq(approvals.projectId, task.projectId),
+          ),
+        )
         .limit(1);
 
       const current = approvalRows[0];
@@ -269,7 +310,13 @@ export class ApprovalsController {
         });
       }
 
-      if (current.revision !== revision) {
+      if (
+        current.revision !== revision ||
+        task.revision !== revision ||
+        task.cancelIntent ||
+        task.state === 'cancelled' ||
+        task.state === 'cancel_requested'
+      ) {
         throw new ProblemException({
           type: 'urn:agentic:problem:approval-revision-mismatch',
           title: 'Approval revision does not match current pending revision',
@@ -289,8 +336,13 @@ export class ApprovalsController {
         .where(
           and(
             eq(approvals.id, approvalId),
+            eq(approvals.taskId, task.id),
+            eq(approvals.projectId, task.projectId),
+            eq(approvals.revision, revision),
+            eq(approvals.actionDigest, actionDigest),
             eq(approvals.state, 'pending'),
-            sql`${approvals.expiresAt} > now()`,
+            sql`${approvals.expiresAt} > clock_timestamp()`,
+            canDecideProjectApproval(task.projectId),
           ),
         )
         .returning();

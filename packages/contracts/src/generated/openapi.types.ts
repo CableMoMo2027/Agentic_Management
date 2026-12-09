@@ -177,6 +177,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{projectId}/repository": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Device-Grant": components["parameters"]["LocalDeviceGrant"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        /** @description Lists Runner-registered repository display names for the authorized workspace owner. */
+        get: operations["getLocalRepositorySelection"];
+        /** @description Links an unbound project to an existing local registry ID. Repeating the same link returns the current binding. */
+        put: operations["bindLocalRepository"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runner/projects/{projectId}/approvals": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Device-Grant": components["parameters"]["LocalDeviceGrant"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        /** @description List current requests for a local project, or read one exact request including a recorded decision. */
+        get: operations["getLocalApprovalInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runner/projects/{projectId}/approvals/{approvalId}/decide": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Device-Grant": components["parameters"]["LocalDeviceGrant"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Record a human decision after verifying project, task, revision, digest, expiry, and device authority. */
+        post: operations["decideLocalApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/office-activity": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Device-Grant": components["parameters"]["LocalDeviceGrant"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        /** @description Read the authenticated actor's desk activity on an enabled local project. */
+        get: operations["getLocalOfficeActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/tasks/{taskId}/execution": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Device-Grant": components["parameters"]["LocalDeviceGrant"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                taskId: components["parameters"]["TaskIdPath"];
+            };
+            cookie?: never;
+        };
+        /** @description Latest durable execution state for the authenticated actor on an enabled local project. */
+        get: operations["getLocalFixtureExecution"];
+        put?: never;
+        /** @description Accept an explicitly disclosed fixture or local model execution plan, or request cooperative cancellation on an opted-in local Runner. */
+        post: operations["submitLocalFixtureExecution"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/tasks/{taskId}/execution/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the scoped Git diff after checking it against the durable run digest. */
+        get: operations["getVerifiedLocalExecutionDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/runners/{runnerId}/commands": {
         parameters: {
             query?: never;
@@ -520,6 +646,130 @@ export interface components {
             /** @enum {string} */
             action: "start" | "pause" | "resume" | "unblock" | "repair" | "deliver" | "cancel" | "reconcile";
         };
+        LocalExecutionRequest: {
+            /** @enum {string} */
+            action: "start" | "cancel";
+            expectedRevision: number;
+            /**
+             * @description Selects the configured local model for Start. Omission selects the deterministic fixture.
+             * @enum {string}
+             */
+            mode?: "local-model";
+        };
+        LocalApprovalDecision: {
+            expectedActionDigest: string;
+            /** @enum {string} */
+            decision: "approved" | "rejected";
+            /** Format: uuid */
+            expectedTaskId?: string;
+            expectedRevision?: number;
+        };
+        LocalApprovalRecord: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            taskId: string;
+            revision: number;
+            actionDigest: string;
+            /** @enum {string} */
+            state: "pending" | "approved" | "rejected" | "expired" | "revoked";
+            /** Format: uuid */
+            approverId: string | null;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        LocalApprovalInbox: {
+            hasMore: boolean;
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                projectId: string;
+                /** Format: uuid */
+                taskId: string;
+                revision: number;
+                actionDigest: string;
+                /** @enum {string} */
+                state: "pending" | "approved" | "rejected" | "expired" | "revoked";
+                /** Format: uuid */
+                approverId: string | null;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: date-time */
+                createdAt: string;
+                actionable: boolean;
+            }[];
+        };
+        LocalOfficeActivity: {
+            /** Format: uuid */
+            projectId: string;
+            version: string;
+            hasMore: boolean;
+            desks: {
+                /** @enum {string} */
+                role: "pm" | "tech_lead" | "ux_ui" | "frontend" | "backend" | "qa" | "specialist";
+                /** Format: uuid */
+                agentId: string;
+                /** Format: uuid */
+                taskId: string;
+                taskState: components["schemas"]["TaskState"];
+                revision: number;
+                /** Format: uuid */
+                runId: string;
+                /** @enum {string} */
+                runState: "running" | "stopping" | "succeeded" | "failed" | "cancelled" | "uncertain";
+                pendingApproval: boolean;
+                /** Format: uuid */
+                approvalId?: string | null;
+            }[];
+        };
+        LocalExecutionStatus: {
+            taskState: components["schemas"]["TaskState"];
+            revision: number;
+            localModel?: null | {
+                modelId: string;
+                sourceFile: string;
+                testFile: string;
+            };
+            run: null | {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                state: "running" | "stopping" | "succeeded" | "failed" | "cancelled" | "uncertain";
+                changedFiles: string[];
+                sourceDigest: string | null;
+                /** @enum {unknown} */
+                sandboxCheck: "passed" | "failed" | null;
+                modelEvidence?: {
+                    modelId: string;
+                    totalTokens: number | null;
+                    estimatedCostUsd: number | null;
+                    failureCode: string | null;
+                };
+            };
+        };
+        LocalRepositorySummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        LocalRepositorySelection: {
+            binding: null | components["schemas"]["LocalRepositorySummary"];
+            repositories: components["schemas"]["LocalRepositorySummary"][];
+        };
+        BindLocalRepositoryRequest: {
+            /** Format: uuid */
+            repositoryId: string;
+        };
+        LocalRunDiff: {
+            changedFiles: string[];
+            unifiedDiff: string;
+            sourceDigest: string;
+        };
         CommandReceipt: {
             commandId: components["schemas"]["Uuid"];
             state: components["schemas"]["CommandState"];
@@ -733,6 +983,7 @@ export interface components {
         CursorQuery: components["schemas"]["Cursor"];
         LimitQuery: number;
         WorkspaceIdPath: components["schemas"]["Uuid"];
+        LocalDeviceGrant: string;
         ProjectIdPath: components["schemas"]["Uuid"];
         TaskIdPath: components["schemas"]["Uuid"];
         ApprovalIdPath: components["schemas"]["Uuid"];
@@ -1165,6 +1416,251 @@ export interface operations {
             409: components["responses"]["ProblemError"];
             429: components["responses"]["RateLimitError"];
             503: components["responses"]["ProblemError"];
+        };
+    };
+    getLocalRepositorySelection: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Device-Grant": components["parameters"]["LocalDeviceGrant"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owner-visible registry and any current binding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalRepositorySelection"];
+                };
+            };
+            401: components["responses"]["ProblemError"];
+            404: components["responses"]["ProblemError"];
+        };
+    };
+    bindLocalRepository: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Device-Grant": components["parameters"]["LocalDeviceGrant"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BindLocalRepositoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Current repository binding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalRepositorySelection"];
+                };
+            };
+            400: components["responses"]["ProblemError"];
+            401: components["responses"]["ProblemError"];
+            404: components["responses"]["ProblemError"];
+            409: components["responses"]["ProblemError"];
+        };
+    };
+    getLocalApprovalInbox: {
+        parameters: {
+            query?: {
+                approvalId?: string;
+            };
+            header: {
+                "X-Device-Grant": components["parameters"]["LocalDeviceGrant"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped approval requests with server-evaluated action availability */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalApprovalInbox"];
+                };
+            };
+            400: components["responses"]["ProblemError"];
+            401: components["responses"]["ProblemError"];
+            403: components["responses"]["ProblemError"];
+        };
+    };
+    decideLocalApproval: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Device-Grant": components["parameters"]["LocalDeviceGrant"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalApprovalDecision"];
+            };
+        };
+        responses: {
+            /** @description Persisted approval decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalApprovalRecord"];
+                };
+            };
+            400: components["responses"]["ProblemError"];
+            401: components["responses"]["ProblemError"];
+            403: components["responses"]["ProblemError"];
+            404: components["responses"]["ProblemError"];
+            409: components["responses"]["ProblemError"];
+        };
+    };
+    getLocalOfficeActivity: {
+        parameters: {
+            query?: {
+                /** @description Current snapshot version. A matching version waits up to five seconds for a committed local execution update before reading the latest snapshot. */
+                after?: string;
+            };
+            header: {
+                "X-Device-Grant": components["parameters"]["LocalDeviceGrant"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current local task and run activity by desk role */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalOfficeActivity"];
+                };
+            };
+            401: components["responses"]["ProblemError"];
+            403: components["responses"]["ProblemError"];
+            404: components["responses"]["ProblemError"];
+            429: components["responses"]["ProblemError"];
+        };
+    };
+    getLocalFixtureExecution: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Device-Grant": components["parameters"]["LocalDeviceGrant"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                taskId: components["parameters"]["TaskIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current task and optional run snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalExecutionStatus"];
+                };
+            };
+            401: components["responses"]["ProblemError"];
+            403: components["responses"]["ProblemError"];
+            404: components["responses"]["ProblemError"];
+        };
+    };
+    submitLocalFixtureExecution: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Device-Grant": components["parameters"]["LocalDeviceGrant"];
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                taskId: components["parameters"]["TaskIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalExecutionRequest"];
+            };
+        };
+        responses: {
+            /** @description Durable start or cancel command receipt */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandReceipt"];
+                };
+            };
+            400: components["responses"]["ProblemError"];
+            401: components["responses"]["ProblemError"];
+            403: components["responses"]["ProblemError"];
+            404: components["responses"]["ProblemError"];
+            409: components["responses"]["ProblemError"];
+            413: components["responses"]["ProblemError"];
+            503: components["responses"]["ProblemError"];
+        };
+    };
+    getVerifiedLocalExecutionDiff: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Device-Grant": components["parameters"]["LocalDeviceGrant"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                taskId: components["parameters"]["TaskIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified local Git diff */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalRunDiff"];
+                };
+            };
+            401: components["responses"]["ProblemError"];
+            404: components["responses"]["ProblemError"];
+            409: components["responses"]["ProblemError"];
         };
     };
     submitCommand: {

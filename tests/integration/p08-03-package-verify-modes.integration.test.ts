@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -235,6 +235,28 @@ describe('P08-03 — Package and verify deployment modes, Dev CLI, REC-09 backup
     ]);
     expect(badLicenses.compliant).toBe(false);
     expect(badLicenses.unapproved).toEqual(['unknown-asset:UNLICENSED']);
+  });
+
+  it.each([
+    'postgresql://postgres@127.0.0.1:54322/local?application_name=fixture',
+    'postgresql://postgres:fixture-secret@[malformed/local',
+  ])('rejects unsupported database settings without logging credentials', (databaseUrl) => {
+    const child = spawnSync(
+      process.execPath,
+      [join(ROOT, 'scripts', 'dev-launcher.mjs'), '--runner-only'],
+      {
+        cwd: ROOT,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          LOCAL_PG_URL: databaseUrl,
+        },
+        timeout: 6000,
+      },
+    );
+    expect(child.status).toBe(2);
+    expect(child.stderr).toContain('loopback PostgreSQL URI without query options or fragments');
+    expect(child.stderr).not.toContain('fixture-secret');
   });
 
   it('AC-13 E2E: launches real dev-launcher --runner-only wired to PostgreSQL 16, real runner HTTP & Socket.IO office', async () => {

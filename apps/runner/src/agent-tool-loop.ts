@@ -20,6 +20,7 @@ export interface AgentToolLoopOptions {
   readonly maxSteps?: number;
   readonly maxTotalTokens?: number;
   readonly signal?: AbortSignal;
+  readonly gitOptions?: Parameters<typeof inspectAndValidateWorktreeDiff>[1];
 }
 
 export interface ToolAuditEntry {
@@ -199,7 +200,7 @@ export async function runAgentToolLoop(options: AgentToolLoopOptions): Promise<A
     }
   }
 
-  const diff = inspectAndValidateWorktreeDiff(options.worktreePath);
+  const diff = inspectAndValidateWorktreeDiff(options.worktreePath, options.gitOptions);
 
   return {
     stopReason,

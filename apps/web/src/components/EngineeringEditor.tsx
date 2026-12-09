@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   createLocalEditorClient,
   LocalEditorProblemError,
@@ -8,6 +8,7 @@ import {
 } from '../editor-client.js';
 import { useWorkspaceEditorStore, type WorkspaceTaskOption } from '../workspace-store.js';
 import { TerminalAndApprovalsPanel } from './TerminalAndApprovalsPanel.js';
+import { WorktreeExplorer } from './WorktreeExplorer.js';
 
 const LazyMonacoEditor = lazy(async () => {
   const mod = await import('@monaco-editor/react');
@@ -18,6 +19,8 @@ export interface EngineeringEditorProps {
   readonly runnerBaseUrl: string;
   readonly accessToken: string | null;
   readonly deviceGrant: string | null;
+  readonly onSessionRejected?: () => void;
+  readonly isCurrentSession?: () => boolean;
   readonly workspaceId: string;
   readonly projectId?: string;
   readonly interactiveGrant?: 'read_only' | 'write';
@@ -28,6 +31,8 @@ export function EngineeringEditor({
   runnerBaseUrl,
   accessToken,
   deviceGrant,
+  onSessionRejected,
+  isCurrentSession,
   workspaceId,
   projectId,
   interactiveGrant,
@@ -35,7 +40,11 @@ export function EngineeringEditor({
 }: EngineeringEditorProps) {
   const store = useWorkspaceEditorStore();
   const [saving, setSaving] = useState(false);
+  const [terminal, setTerminal] = useState<'unopened' | 'open' | 'collapsed'>('unopened');
+  const terminalId = useId();
+  const fileRequest = useRef<AbortController | null>(null);
   const selectedTask = tasks.find((t) => t.id === store.selectedTaskId) ?? null;
+  const worktreeTaskId = selectedTask?.worktreePending ? null : (selectedTask?.id ?? null);
 
   const client = useMemo(
     () =>
@@ -43,8 +52,10 @@ export function EngineeringEditor({
         runnerBaseUrl,
         getAccessToken: () => accessToken,
         getDeviceGrant: () => deviceGrant,
+        ...(onSessionRejected ? { onSessionRejected } : {}),
+        ...(isCurrentSession ? { isCurrentSession } : {}),
       }),
-    [runnerBaseUrl, accessToken, deviceGrant],
+    [runnerBaseUrl, accessToken, deviceGrant, onSessionRejected, isCurrentSession],
   );
 
   useEffect(() => {
@@ -52,12 +63,26 @@ export function EngineeringEditor({
   }, [workspaceId, tasks, store.setWorkspaceContext]);
 
   const loadTaskFilesAndDiff = useCallback(
-    async (taskId: string) => {
+    async (taskId: string, signal: AbortSignal) => {
+      const stillSelected = () => {
+        const current = useWorkspaceEditorStore.getState();
+        return (
+          !signal.aborted &&
+          (isCurrentSession?.() ?? true) &&
+          current.activeWorkspaceId === workspaceId &&
+          current.selectedTaskId === taskId
+        );
+      };
       try {
-        const [tree, diff] = await Promise.all([client.listTree(taskId), client.getDiff(taskId)]);
+        const [tree, diff] = await Promise.all([
+          client.listTree(taskId, signal),
+          client.getDiff(taskId, signal),
+        ]);
+        if (!stillSelected()) return;
         store.setTree(tree);
         store.setDiff(diff);
       } catch (err) {
+        if (!stillSelected()) return;
         const msg =
           err instanceof LocalEditorProblemError
             ? `${err.problem.code}: ${err.problem.title}`
@@ -65,61 +90,105 @@ export function EngineeringEditor({
         store.setError(msg);
       }
     },
-    [client, store.setTree, store.setDiff, store.setError],
+    [client, workspaceId, isCurrentSession, store.setTree, store.setDiff, store.setError],
   );
 
   useEffect(() => {
-    if (store.selectedTaskId) {
-      void loadTaskFilesAndDiff(store.selectedTaskId);
+    const scope = new AbortController();
+    if (worktreeTaskId) {
+      void loadTaskFilesAndDiff(worktreeTaskId, scope.signal);
     }
-  }, [store.selectedTaskId, loadTaskFilesAndDiff]);
+    return () => {
+      scope.abort();
+      fileRequest.current?.abort();
+    };
+  }, [worktreeTaskId, loadTaskFilesAndDiff]);
 
-  const handleOpenFile = async (entry: LocalTreeEntry) => {
-    if (entry.kind !== 'file' || !store.selectedTaskId) return;
+  const loadDocument = async (relativePath: string) => {
+    const { openFile, draftContent } = store;
+    const taskId = worktreeTaskId;
+    if (!taskId) return;
+    fileRequest.current?.abort();
+    const request = new AbortController();
+    fileRequest.current = request;
+    const workspaceEpoch = store.workspaceEpoch;
+    const stillSelected = () => {
+      const current = useWorkspaceEditorStore.getState();
+      return (
+        !request.signal.aborted &&
+        (isCurrentSession?.() ?? true) &&
+        current.workspaceEpoch === workspaceEpoch &&
+        current.selectedTaskId === taskId
+      );
+    };
     try {
-      const doc = await client.readFile(store.selectedTaskId, entry.relativePath);
+      const doc = await client.readFile(taskId, relativePath, request.signal);
+      if (!stillSelected()) return;
+      const current = useWorkspaceEditorStore.getState();
+      if (current.openFile !== openFile || current.draftContent !== draftContent) {
+        store.setError('The current file changed while loading. Your edits were kept.');
+        return;
+      }
       store.openDocument(doc);
+      store.setViewMode('code');
     } catch (err) {
-      const msg =
+      if (!stillSelected()) return;
+      store.setError(
         err instanceof LocalEditorProblemError
           ? `${err.problem.code}: ${err.problem.title}`
-          : 'Failed to open file';
-      store.setError(msg);
+          : 'Failed to open file',
+      );
     }
   };
 
+  const handleOpenFile = (entry: LocalTreeEntry) => {
+    if (entry.relativePath === store.openFile?.relativePath) {
+      fileRequest.current?.abort();
+      store.setViewMode('code');
+      return;
+    }
+    if (store.isDirty && !window.confirm('Discard unsaved changes and open another file?')) return;
+    void loadDocument(entry.relativePath);
+  };
+
   const handleSave = async () => {
-    if (!store.selectedTaskId || !store.openFile) return;
+    const { openFile, draftContent, workspaceEpoch } = store;
+    const taskId = worktreeTaskId;
+    if (!taskId || !openFile) return;
+    const stillSelected = () => {
+      const current = useWorkspaceEditorStore.getState();
+      return (
+        (isCurrentSession?.() ?? true) &&
+        current.workspaceEpoch === workspaceEpoch &&
+        current.selectedTaskId === taskId &&
+        current.openFile === openFile
+      );
+    };
     setSaving(true);
     try {
-      const saved = await client.saveFile(store.selectedTaskId, {
-        relativePath: store.openFile.relativePath,
-        content: store.draftContent,
-        expectedDigest: store.openFile.digest,
+      const saved = await client.saveFile(taskId, {
+        relativePath: openFile.relativePath,
+        content: draftContent,
+        expectedDigest: openFile.digest,
       });
-      const updatedDiff = await client.getDiff(store.selectedTaskId);
-      store.markSaved(saved.digest, updatedDiff);
+      const updatedDiff = await client.getDiff(taskId);
+      if (stillSelected()) store.markSaved(saved.digest, updatedDiff, draftContent);
     } catch (err) {
+      if (!stillSelected()) return;
       if (err instanceof LocalEditorProblemError && err.problem.code === 'FILE_REVISION_CONFLICT') {
         store.setConflict(
-          'File changed on disk since you opened it. Your local edits are preserved—reload latest before overwriting.',
+          'File changed on disk since you opened it. Your local edits are preserved. Reload the latest revision before overwriting.',
         );
       } else {
-        const msg =
+        store.setError(
           err instanceof LocalEditorProblemError
             ? `${err.problem.code}: ${err.problem.title}`
-            : 'Failed to save file';
-        store.setError(msg);
+            : 'Failed to save file',
+        );
       }
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleReloadLatest = async () => {
-    if (!store.selectedTaskId || !store.openFile) return;
-    const doc = await client.readFile(store.selectedTaskId, store.openFile.relativePath);
-    store.openDocument(doc);
   };
 
   return (
@@ -147,15 +216,18 @@ export function EngineeringEditor({
           </button>
           <button
             type="button"
-            className={store.viewMode === 'terminal' ? 'ew-tab ew-tab-active' : 'ew-tab'}
-            onClick={() => store.setViewMode('terminal')}
+            className={terminal === 'open' ? 'ew-tab ew-tab-active' : 'ew-tab'}
+            aria-expanded={terminal === 'open'}
+            aria-controls={terminalId}
+            disabled={!worktreeTaskId}
+            onClick={() => setTerminal((current) => (current === 'open' ? 'collapsed' : 'open'))}
           >
-            Terminal & Approvals
+            Terminal &amp; Approvals
           </button>
           <button
             type="button"
             className="ew-primary-btn"
-            disabled={!store.openFile || !store.isDirty || saving}
+            disabled={!worktreeTaskId || !store.openFile || !store.isDirty || saving}
             onClick={() => void handleSave()}
           >
             {saving ? 'Saving…' : 'Save Revision'}
@@ -166,7 +238,11 @@ export function EngineeringEditor({
       {store.conflictMessage ? (
         <div role="alert" className="ew-banner ew-banner-conflict">
           <span>{store.conflictMessage}</span>
-          <button type="button" className="ew-tab" onClick={() => void handleReloadLatest()}>
+          <button
+            type="button"
+            className="ew-tab"
+            onClick={() => store.openFile && void loadDocument(store.openFile.relativePath)}
+          >
             Reload Latest
           </button>
         </div>
@@ -202,95 +278,91 @@ export function EngineeringEditor({
             </ul>
           </section>
 
-          <section className="ew-panel">
-            <h2 className="ew-heading">Scoped Worktree</h2>
-            {store.tree.length === 0 ? (
-              <p className="ew-muted">No files loaded (connect local runner).</p>
-            ) : (
-              <ul className="ew-list">
-                {store.tree.map((entry) => (
-                  <li key={entry.relativePath}>
-                    <button
-                      type="button"
-                      disabled={entry.kind === 'directory'}
-                      className={
-                        store.openFile?.relativePath === entry.relativePath
-                          ? 'ew-item ew-item-active'
-                          : 'ew-item'
-                      }
-                      onClick={() => void handleOpenFile(entry)}
-                    >
-                      <span>
-                        {entry.kind === 'directory'
-                          ? `📁 ${entry.relativePath}`
-                          : entry.relativePath}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <WorktreeExplorer
+            key={store.selectedTaskId}
+            entries={worktreeTaskId ? store.tree : []}
+            activePath={store.openFile?.relativePath}
+            onOpenFile={handleOpenFile}
+          />
         </aside>
 
         <main className="ew-main">
-          {store.viewMode === 'terminal' && store.selectedTaskId ? (
-            <TerminalAndApprovalsPanel
-              runnerBaseUrl={runnerBaseUrl}
-              accessToken={accessToken}
-              deviceGrant={deviceGrant}
-              projectId={selectedTask?.projectId ?? projectId ?? workspaceId}
-              taskId={store.selectedTaskId}
-              interactiveGrant={selectedTask?.interactiveGrant ?? interactiveGrant ?? 'read_only'}
-            />
-          ) : store.viewMode === 'diff' ? (
-            <section className="ew-diff-panel" aria-label="Worktree Unified Diff">
-              <div className="ew-file-header">
-                <span>Changed files: {store.diff?.changedFiles.join(', ') || 'none'}</span>
-                <span className="ew-muted">{store.diff?.sourceDigest ?? ''}</span>
+          <div className="ew-editor-content">
+            {!worktreeTaskId ? (
+              <div className="ew-empty">
+                {selectedTask?.worktreePending
+                  ? 'This task has no worktree connected to the editor.'
+                  : 'Select a task to open its scoped worktree.'}
               </div>
-              <pre className="ew-diff-pre">
-                {store.diff?.unifiedDiff || 'No uncommitted diff in scoped worktree.'}
-              </pre>
-            </section>
-          ) : store.openFile ? (
-            <section className="ew-editor-panel" aria-label="Scoped Code Editor">
-              <div className="ew-file-header">
-                <span>
-                  {store.openFile.relativePath}
-                  {store.isDirty ? ' ●' : ''}
-                </span>
-                <span className="ew-muted">sha256: {store.openFile.digest.slice(0, 12)}</span>
-              </div>
-              <Suspense
-                fallback={
-                  <textarea
-                    aria-label="Fallback code editor"
-                    className="ew-fallback-textarea"
+            ) : store.viewMode === 'diff' ? (
+              <section className="ew-diff-panel" aria-label="Worktree Unified Diff">
+                <div className="ew-file-header">
+                  <span>Changed files: {store.diff?.changedFiles.join(', ') || 'none'}</span>
+                  <span className="ew-muted">{store.diff?.sourceDigest ?? ''}</span>
+                </div>
+                <pre className="ew-diff-pre">
+                  {store.diff?.unifiedDiff || 'No uncommitted diff in scoped worktree.'}
+                </pre>
+              </section>
+            ) : store.openFile ? (
+              <section className="ew-editor-panel" aria-label="Scoped Code Editor">
+                <div className="ew-file-header">
+                  <span>
+                    {store.openFile.relativePath}
+                    {store.isDirty ? ' ●' : ''}
+                  </span>
+                  <span className="ew-muted">sha256: {store.openFile.digest.slice(0, 12)}</span>
+                </div>
+                <Suspense
+                  fallback={
+                    <textarea
+                      aria-label="Fallback code editor"
+                      className="ew-fallback-textarea"
+                      value={store.draftContent}
+                      onChange={(e) => store.updateDraft(e.target.value)}
+                    />
+                  }
+                >
+                  <LazyMonacoEditor
+                    height="100%"
+                    theme="vs-dark"
+                    language={store.openFile.language}
                     value={store.draftContent}
-                    onChange={(e) => store.updateDraft(e.target.value)}
+                    onChange={(val: string | undefined) => store.updateDraft(val ?? '')}
+                    options={{
+                      minimap: { enabled: false },
+                      fontSize: 13,
+                      automaticLayout: true,
+                    }}
                   />
-                }
-              >
-                <LazyMonacoEditor
-                  height="100%"
-                  theme="vs-dark"
-                  language={store.openFile.language}
-                  value={store.draftContent}
-                  onChange={(val: string | undefined) => store.updateDraft(val ?? '')}
-                  options={{
-                    minimap: { enabled: false },
-                    fontSize: 13,
-                    automaticLayout: true,
-                  }}
-                />
-              </Suspense>
-            </section>
-          ) : (
-            <div className="ew-empty">
-              Select a file from the scoped local worktree to inspect or edit.
-            </div>
-          )}
+                </Suspense>
+              </section>
+            ) : (
+              <div className="ew-empty">
+                Select a file from the scoped local worktree to inspect or edit.
+              </div>
+            )}
+          </div>
+          <section
+            id={terminalId}
+            aria-label="Terminal and approvals"
+            className="ew-terminal-dock"
+            hidden={terminal !== 'open'}
+          >
+            {terminal !== 'unopened' && worktreeTaskId ? (
+              <TerminalAndApprovalsPanel
+                key={`${workspaceId}:${worktreeTaskId}`}
+                runnerBaseUrl={runnerBaseUrl}
+                accessToken={accessToken}
+                deviceGrant={deviceGrant}
+                {...(onSessionRejected ? { onSessionRejected } : {})}
+                {...(isCurrentSession ? { isCurrentSession } : {})}
+                projectId={selectedTask?.projectId ?? projectId ?? workspaceId}
+                taskId={worktreeTaskId}
+                interactiveGrant={selectedTask?.interactiveGrant ?? interactiveGrant ?? 'read_only'}
+              />
+            ) : null}
+          </section>
         </main>
       </div>
     </div>

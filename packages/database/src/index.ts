@@ -4,11 +4,12 @@
  */
 export const DATABASE_SCHEMAS = ['collab', 'eng'] as const;
 
-export { and, asc, desc, eq, isNull, lt, sql } from 'drizzle-orm';
+export { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 export {
   type CollabActorContext,
   type CollabDatabase,
   type CollabTransaction,
+  canDecideProjectApproval,
   createCollabDb,
   createEngDb,
   createPgPool,

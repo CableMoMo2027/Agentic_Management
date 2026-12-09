@@ -16,6 +16,7 @@
 8. Update PROGRESS.md and task status with evidence references. Deliver revision, changes, usage notes, tests, review findings, limitations and next steps. Owner may inspect unfinished work; inspection is not completion.
 
 ## Hard constraints
+- Keep project development, testing, demos and Runner execution at zero monetary cost. Do not make billable API calls or consume paid credits or subscription token quotas. Use local inference, deterministic fixtures or an authorized service with verified zero billing. Skip any route with uncertain billing, including retries and fallbacks. Local token counts may be recorded as usage metrics.
 - No platform cloud runner or sandbox in MVP. No SQLite for platform data; user projects may use it. No mandatory Python. No forced Vercel hosting, gateway or remote cache.
 - Office membership does not grant source/terminal/runner access. Separate user, device, project and room permissions; fail closed. Keep secrets and private execution state local; opt-in external inference/media/telemetry only as allowed.
 - Do not silently change confirmed technology, expand scope, upload source, push/deploy, overwrite user changes or weaken review/security. Do not copy unlicensed assets. Preserve accessible non-game controls.

@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -12,6 +13,7 @@ import {
   generateDeviceKeyPair,
   registerDevice,
   removeScopedWorktree,
+  revokeDevice,
   runHardenedGit,
   signDeviceGrant,
   startLocalRunnerServer,
@@ -589,9 +591,79 @@ describe('T3-04: REC-11 Worktree Digest Reconciliation, OS Service Templates & P
         expect(resumeAck.totalBytesAcked).toBe(1024 + drainBytes);
         expect(resumeAck.paused).toBe(false);
         expect(resumeAck.resumed).toBe(true);
+
+        const finalSnap = await waitForCondition(
+          () => ownerClient.readPtyOutput(session.sessionId),
+          (snap) => snap.output.includes('T3_04_BURST_DONE'),
+          12_000,
+        );
+        expect(finalSnap.truncated).toBe(true);
+        expect(finalSnap.output).toContain('[OUTPUT_TRUNCATED]');
       } finally {
         await ownerClient.cancelPty(session.sessionId);
       }
     }, 30_000);
+
+    it('stops an open PTY when its device grant is revoked', async () => {
+      const keys = generateDeviceKeyPair();
+      const device = await registerDevice(engDb, ownerActor, keys.publicKeyPem);
+      const temporaryGrant = signDeviceGrant(
+        {
+          deviceId: device.id,
+          principalId: ownerId,
+          issuer: ISSUER,
+          scope: 'runner:local',
+          exp: Math.floor(Date.now() / 1000) + 600,
+        },
+        keys.privateKeyPem,
+      );
+      const clientFor = (grant: string) =>
+        createLocalEditorClient({
+          runnerBaseUrl: runnerServer.baseUrl,
+          getAccessToken: () => bearerToken,
+          getDeviceGrant: () => grant,
+        });
+      const temporary = clientFor(temporaryGrant);
+      const owner = clientFor(deviceGrant);
+      const input = { interactiveGrant: 'write', transportMode: 'local_direct' } as const;
+      const session = await temporary.openPty(taskId, input);
+      const heartbeat = join(worktreePath, 'temporary-pty-heartbeat');
+      writeFileSync(heartbeat, '');
+      writeFileSync(
+        join(worktreePath, 'temporary-pty-tick.cjs'),
+        "setInterval(() => require('node:fs').appendFileSync('temporary-pty-heartbeat', 'x'), 70);\n",
+        'utf8',
+      );
+      try {
+        await expect(owner.openPty(taskId, input)).rejects.toMatchObject({
+          problem: { code: 'PTY_ALREADY_OPEN', status: 409 },
+        });
+        await expect(owner.readPtyOutput(session.sessionId)).rejects.toMatchObject({
+          problem: { code: 'PTY_SESSION_NOT_FOUND', status: 404 },
+        });
+        await temporary.writePtyInput(
+          session.sessionId,
+          `"${process.execPath}" temporary-pty-tick.cjs\r`,
+        );
+        await waitForCondition(
+          () => Promise.resolve(statSync(heartbeat).size),
+          (size) => size > 0,
+          6000,
+        );
+        await revokeDevice(engDb, ownerActor, device.id);
+        await expect(temporary.readPtyOutput(session.sessionId)).rejects.toMatchObject({
+          problem: { code: 'DEVICE_REVOKED', status: 403 },
+        });
+        await delay(2200);
+        const stoppedSize = statSync(heartbeat).size;
+        await delay(450);
+        expect(statSync(heartbeat).size).toBe(stoppedSize);
+        const replacement = await owner.openPty(taskId, input);
+        expect(replacement.state).toBe('open');
+        await owner.cancelPty(replacement.sessionId);
+      } finally {
+        await temporary.cancelPty(session.sessionId).catch(() => undefined);
+      }
+    }, 20_000);
   });
 });

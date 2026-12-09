@@ -411,6 +411,219 @@ paths:
         '503':
           $ref: '#/components/responses/ProblemError'
 
+  /v1/projects/{projectId}/repository:
+    parameters:
+      - $ref: '#/components/parameters/ProjectIdPath'
+      - $ref: '#/components/parameters/LocalDeviceGrant'
+    get:
+      operationId: getLocalRepositorySelection
+      description: Lists Runner-registered repository display names for the authorized workspace owner.
+      responses:
+        '200':
+          description: Owner-visible registry and any current binding
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalRepositorySelection'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+    put:
+      operationId: bindLocalRepository
+      description: Links an unbound project to an existing local registry ID. Repeating the same link returns the current binding.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BindLocalRepositoryRequest'
+      responses:
+        '200':
+          description: Current repository binding
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalRepositorySelection'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/runner/projects/{projectId}/approvals:
+    parameters:
+      - $ref: '#/components/parameters/ProjectIdPath'
+      - $ref: '#/components/parameters/LocalDeviceGrant'
+    get:
+      operationId: getLocalApprovalInbox
+      description: List current requests for a local project, or read one exact request including a recorded decision.
+      parameters:
+        - name: approvalId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Scoped approval requests with server-evaluated action availability
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalApprovalInbox'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/runner/projects/{projectId}/approvals/{approvalId}/decide:
+    parameters:
+      - $ref: '#/components/parameters/ProjectIdPath'
+      - $ref: '#/components/parameters/LocalDeviceGrant'
+      - name: approvalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: decideLocalApproval
+      description: Record a human decision after verifying project, task, revision, digest, expiry, and device authority.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocalApprovalDecision'
+      responses:
+        '200':
+          description: Persisted approval decision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalApprovalRecord'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/projects/{projectId}/office-activity:
+    parameters:
+      - $ref: '#/components/parameters/ProjectIdPath'
+      - $ref: '#/components/parameters/LocalDeviceGrant'
+    get:
+      operationId: getLocalOfficeActivity
+      description: Read the authenticated actor's desk activity on an enabled local project.
+      parameters:
+        - name: after
+          in: query
+          description: Current snapshot version. A matching version waits up to five seconds for a committed local execution update before reading the latest snapshot.
+          schema:
+            type: string
+            pattern: '^[a-f0-9]{64}$'
+      responses:
+        '200':
+          description: Current local task and run activity by desk role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalOfficeActivity'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '429':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/projects/{projectId}/tasks/{taskId}/execution:
+    parameters:
+      - $ref: '#/components/parameters/ProjectIdPath'
+      - $ref: '#/components/parameters/TaskIdPath'
+      - $ref: '#/components/parameters/LocalDeviceGrant'
+    get:
+      operationId: getLocalFixtureExecution
+      description: Latest durable execution state for the authenticated actor on an enabled local project.
+      responses:
+        '200':
+          description: Current task and optional run snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalExecutionStatus'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+    post:
+      operationId: submitLocalFixtureExecution
+      description: Accept an explicitly disclosed fixture or local model execution plan, or request cooperative cancellation on an opted-in local Runner.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocalExecutionRequest'
+      responses:
+        '202':
+          description: Durable start or cancel command receipt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandReceipt'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+        '413':
+          $ref: '#/components/responses/ProblemError'
+        '503':
+          $ref: '#/components/responses/ProblemError'
+
+  /v1/projects/{projectId}/tasks/{taskId}/execution/diff:
+    get:
+      operationId: getVerifiedLocalExecutionDiff
+      description: Returns the scoped Git diff after checking it against the durable run digest.
+      parameters:
+        - $ref: '#/components/parameters/ProjectIdPath'
+        - $ref: '#/components/parameters/TaskIdPath'
+        - $ref: '#/components/parameters/LocalDeviceGrant'
+      responses:
+        '200':
+          description: Verified local Git diff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalRunDiff'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+        '409':
+          $ref: '#/components/responses/ProblemError'
+
   /v1/runners/{runnerId}/commands:
     post:
       operationId: submitCommand
@@ -770,6 +983,12 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Uuid'
+    LocalDeviceGrant:
+      in: header
+      name: X-Device-Grant
+      required: true
+      schema:
+        type: string
     ProjectIdPath:
       name: projectId
       in: path
@@ -1425,6 +1644,226 @@ components:
         - revision
         - expiresAt
         - action
+    LocalExecutionRequest:
+      type: object
+      additionalProperties: false
+      required: [action, expectedRevision]
+      properties:
+        action:
+          type: string
+          enum: [start, cancel]
+        expectedRevision:
+          type: integer
+          minimum: 0
+        mode:
+          type: string
+          enum: [local-model]
+          description: Selects the configured local model for Start. Omission selects the deterministic fixture.
+    LocalApprovalDecision:
+      type: object
+      additionalProperties: false
+      required: [expectedActionDigest, decision]
+      dependentRequired:
+        expectedTaskId: [expectedRevision]
+        expectedRevision: [expectedTaskId]
+      properties:
+        expectedActionDigest:
+          type: string
+          pattern: '^(?:[sS][hH][aA]256:)?[a-fA-F0-9]{64}$'
+        decision:
+          type: string
+          enum: [approved, rejected]
+        expectedTaskId:
+          type: string
+          format: uuid
+        expectedRevision:
+          type: integer
+          minimum: 0
+
+    LocalApprovalRecord:
+      type: object
+      additionalProperties: false
+      required: [id, projectId, taskId, revision, actionDigest, state, approverId, expiresAt, createdAt]
+      properties: &local-approval-properties
+        id: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        taskId: { type: string, format: uuid }
+        revision: { type: integer, minimum: 0 }
+        actionDigest: { type: string, pattern: '^(?:[sS][hH][aA]256:)?[a-fA-F0-9]{64}$' }
+        state: { type: string, enum: [pending, approved, rejected, expired, revoked] }
+        approverId: { type: [string, 'null'], format: uuid }
+        expiresAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    LocalApprovalInbox:
+      type: object
+      additionalProperties: false
+      required: [items, hasMore]
+      properties:
+        hasMore: { type: boolean }
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, projectId, taskId, revision, actionDigest, state, approverId, expiresAt, createdAt, actionable]
+            properties:
+              <<: *local-approval-properties
+              actionable: { type: boolean }
+
+    LocalOfficeActivity:
+      type: object
+      additionalProperties: false
+      required: [projectId, version, hasMore, desks]
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        version:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        hasMore:
+          type: boolean
+        desks:
+          type: array
+          maxItems: 24
+          items:
+            type: object
+            additionalProperties: false
+            required: [role, agentId, taskId, taskState, revision, runId, runState, pendingApproval]
+            properties:
+              role:
+                type: string
+                enum: [pm, tech_lead, ux_ui, frontend, backend, qa, specialist]
+              agentId:
+                type: string
+                format: uuid
+              taskId:
+                type: string
+                format: uuid
+              taskState:
+                $ref: '#/components/schemas/TaskState'
+              revision:
+                type: integer
+                minimum: 0
+              runId:
+                type: string
+                format: uuid
+              runState:
+                type: string
+                enum: [running, stopping, succeeded, failed, cancelled, uncertain]
+              pendingApproval:
+                type: boolean
+              approvalId:
+                type: [string, 'null']
+                format: uuid
+
+    LocalExecutionStatus:
+      type: object
+      additionalProperties: false
+      required: [taskState, revision, run]
+      properties:
+        taskState:
+          $ref: '#/components/schemas/TaskState'
+        revision:
+          type: integer
+          minimum: 0
+        localModel:
+          oneOf:
+            - type: 'null'
+            - type: object
+              additionalProperties: false
+              required: [modelId, sourceFile, testFile]
+              properties:
+                modelId:
+                  type: string
+                sourceFile:
+                  type: string
+                testFile:
+                  type: string
+        run:
+          oneOf:
+            - type: 'null'
+            - type: object
+              additionalProperties: false
+              required: [id, state, changedFiles, sourceDigest, sandboxCheck]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                state:
+                  type: string
+                  enum: [running, stopping, succeeded, failed, cancelled, uncertain]
+                changedFiles:
+                  type: array
+                  items:
+                    type: string
+                sourceDigest:
+                  type: [string, 'null']
+                sandboxCheck:
+                  enum: [passed, failed, null]
+                modelEvidence:
+                  type: object
+                  additionalProperties: false
+                  required: [modelId, totalTokens, estimatedCostUsd, failureCode]
+                  properties:
+                    modelId:
+                      type: string
+                    totalTokens:
+                      type: [integer, 'null']
+                      minimum: 0
+                    estimatedCostUsd:
+                      type: [number, 'null']
+                      minimum: 0
+                    failureCode:
+                      type: [string, 'null']
+    LocalRepositorySummary:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+    LocalRepositorySelection:
+      type: object
+      additionalProperties: false
+      required: [binding, repositories]
+      properties:
+        binding:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/LocalRepositorySummary'
+        repositories:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocalRepositorySummary'
+    BindLocalRepositoryRequest:
+      type: object
+      additionalProperties: false
+      required: [repositoryId]
+      properties:
+        repositoryId:
+          type: string
+          format: uuid
+    LocalRunDiff:
+      type: object
+      additionalProperties: false
+      required: [changedFiles, unifiedDiff, sourceDigest]
+      properties:
+        changedFiles:
+          type: array
+          items:
+            type: string
+        unifiedDiff:
+          type: string
+        sourceDigest:
+          type: string
     CommandReceipt:
       type: object
       additionalProperties: false

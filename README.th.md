@@ -67,9 +67,33 @@ bun run dev:preflight
 # เปิด PostgreSQL 16 ในเครื่องก่อน (จำเป็น; dev:stack จะ fail closed ถ้า DB ไม่ทำงาน)
 docker compose -f infra/compose/docker-compose.full-local.yml up -d
 
-# เปิด Local Runner (127.0.0.1:4100) + Virtual Office (127.0.0.1:4200) + Web UI (127.0.0.1:3000)
+# เปิด Core API (4000), Local Runner (4100), Virtual Office (4200) และ Web UI (3000)
 bun run dev:stack
 ```
+
+ตรวจความพร้อมด้วย `GET /v1/healthz` ที่พอร์ต `4000` แล้วเปิด pairing URL จาก `.agentic-dev/session.json` ในเบราว์เซอร์เครื่องเดียวกัน หน้าเว็บจะโหลด Workspace, Project และ Task จาก Core API ตัว launcher สร้างรายการสำหรับพัฒนาใน PostgreSQL local โดยตั้งชื่อให้ระบุว่าเป็นสภาพแวดล้อมพัฒนา และผูกเฉพาะ task นั้นกับ worktree ที่ตั้งไว้ หาก session หมดอายุให้เปิด launcher ใหม่เพื่อรับลิงก์ใหม่
+
+### รันงานกับ repo ที่อนุญาตในเครื่อง
+
+สร้างไฟล์รายการ repo แบบ JSON ไว้นอกไฟล์ที่ Git ติดตาม ระบุ UUID ที่ไม่ซ้ำ ชื่อที่จะแสดง และ path แบบเต็มของโฟลเดอร์หลักของ repo
+
+```json
+[
+  { "id": "82750a7e-5f69-412b-aa38-76b3cd907504", "name": "My project", "path": "C:/code/my-project" }
+]
+```
+
+ตั้ง `AGENTIC_DEV_REPOSITORY_REGISTRY` ให้ชี้ไปที่ไฟล์ JSON แล้วรัน `bun run dev:stack` โดยเปิด PostgreSQL และ Docker ในเครื่อง ตัวตรวจ repo ใช้ image `postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d` ที่มีอยู่ในเครื่อง เปิด pairing URL ปัจจุบัน จากนั้นสร้าง Project หรือเลือก Project ที่ยังไม่ได้ผูก เลือก repo แล้วกด **Link repository** สร้าง Task Draft และกด **Start fixture run** จากนั้นดูผลตรวจ sandbox และเปิด **View run diff** ได้จากแผง Run
+
+Runner คัดลอกประวัติที่ commit แล้วไปใช้ใน worktree แยก สำหรับ repo ใหม่ที่เพิ่ง `git init` ระบบจะสร้าง commit เริ่มต้นในพื้นที่ของ Runner ไฟล์ใน repo ต้นทางรวมถึง staged และ untracked ยังอยู่ครบ รายการอนุญาตรองรับ repo Git ในเครื่องแบบปกติ และปฏิเสธ linked worktree, path เครือข่าย และ alternate object store การตรวจด้วย fixture อยู่ใน PI-06 ส่วนการทดสอบโมเดลจริงอยู่ใน PI-07
+
+### เปิดใช้โมเดลในเครื่องสำหรับงานที่จำกัดขอบเขต
+
+ตั้ง `AGENTIC_DEV_LOCAL_MODEL_CONFIG` ให้ชี้ไปที่ไฟล์ JSON ในเครื่องที่ระบุ `baseUrl`, `modelId` และ `nodeImage` ใช้ origin แบบ HTTP เช่น `http://127.0.0.1:11371` สำหรับเซิร์ฟเวอร์ที่รองรับ OpenAI-compatible API และใช้ image Node ทางการที่ดึงไว้แล้วและระบุ digest โดยตรง Runner จะต่อ path ของ API เอง ในรายการของ repo ที่อนุญาตให้ใช้โมเดล ให้เพิ่ม `"localModelScope": { "sourceFile": "math.mjs", "testFile": "math.test.mjs" }` โดยใช้ไฟล์ต้นฉบับกับไฟล์เทสต์คนละไฟล์
+
+เพิ่ม `"verifiedOfflineInference": true` เมื่อยืนยันแล้วว่าเซิร์ฟเวอร์ประมวลผลโมเดลในเครื่องโดยไม่มีทางออกไปยังบริการภายนอก และไม่ใช้เครดิตหรือโควตาแบบเสียเงิน ที่อยู่ loopback อาจเป็นตัวส่งต่อไปยังบริการภายนอกได้ หากไม่มีการยืนยันหรือค่าตั้งไม่ถูกต้อง Runner จะปิดการรันโมเดล ส่วน fixture ยังใช้งานได้
+
+หลังรีสตาร์ตและจับคู่ใหม่ กด **Start local model run** ที่ Task Draft ใน Project นั้น Runner จะขอให้โมเดลแก้ไฟล์ต้นฉบับที่อนุญาตหนึ่งไฟล์ แล้วรันเทสต์ Node ที่กำหนดไว้ใน Docker sandbox แบบอ่านอย่างเดียว แผง Run จะแสดง Git diff, ผลเทสต์, จำนวน token ที่วัดได้เมื่อมีข้อมูล และรหัสสาเหตุเมื่อ provider หรือเทสต์ปฏิเสธงาน
 
 ### คำสั่งตรวจสอบและทดสอบทั้งหมด
 

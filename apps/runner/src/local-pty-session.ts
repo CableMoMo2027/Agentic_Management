@@ -26,6 +26,8 @@ export interface OpenScopedPtyOptions {
   readonly taskId: string;
   readonly worktreeRoot: string;
   readonly principalId: string;
+  readonly deviceId?: string;
+  readonly verifyAuthority?: () => Promise<unknown>;
   readonly interactiveGrant: PtyInteractiveGrant;
   readonly transportMode: PtyTransportMode;
   readonly e2eeVerified?: boolean;
@@ -101,8 +103,13 @@ interface ActivePtyRecord {
   readonly sessionId: string;
   readonly taskId: string;
   readonly principalId: string;
+  readonly deviceId: string | undefined;
+  authorityTimer?: ReturnType<typeof setTimeout>;
+  stopping: boolean;
+  stopPromise?: Promise<void>;
   readonly interactiveGrant: PtyInteractiveGrant;
   readonly proc: pty.IPty;
+  readonly exited: Promise<void>;
   readonly highWaterBytes: number;
   readonly lowWaterBytes: number;
   state: PtySessionState;
@@ -116,6 +123,23 @@ interface ActivePtyRecord {
 }
 
 const MAX_BUFFER_CHARS = 64 * 1024;
+const PTY_AUTHORITY_CHECK_MS = 1000;
+const PTY_AUTHORITY_TIMEOUT_MS = 2000;
+const PTY_SHUTDOWN_TIMEOUT_MS = 5000;
+
+async function withPtyDeadline<T>(operation: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function buildScrubbedPtyEnv(): Record<string, string> {
   const env: Record<string, string> = {
@@ -141,8 +165,19 @@ function buildScrubbedPtyEnv(): Record<string, string> {
  */
 export class ScopedPtySessionManager {
   private readonly sessions = new Map<string, ActivePtyRecord>();
+  private closing = false;
 
   openSession(options: OpenScopedPtyOptions): ScopedPtySessionInfo {
+    if (this.closing) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:runner-closing',
+        title: 'Runner is shutting down',
+        status: 503,
+        category: 'transient',
+        code: 'RUNNER_CLOSING',
+        retriable: true,
+      });
+    }
     if (options.transportMode === 'remote_relay' && !options.e2eeVerified) {
       throw new RunnerProblemError({
         type: 'urn:agentic:problem:remote-e2ee-required',
@@ -172,6 +207,24 @@ export class ScopedPtySessionManager {
       });
     }
 
+    if (
+      [...this.sessions.values()].some(
+        (session) =>
+          session.state === 'open' &&
+          session.taskId === options.taskId &&
+          session.principalId === options.principalId,
+      )
+    ) {
+      throw new RunnerProblemError({
+        type: 'urn:agentic:problem:pty-already-open',
+        title: 'A terminal session is already open for this task',
+        status: 409,
+        category: 'permanent',
+        code: 'PTY_ALREADY_OPEN',
+        retriable: false,
+      });
+    }
+
     const scopedCwd = resolveScopedPath(options.worktreeRoot, '.');
     const shell = process.platform === 'win32' ? 'cmd.exe' : '/bin/sh';
     const proc = pty.spawn(shell, [], {
@@ -183,12 +236,19 @@ export class ScopedPtySessionManager {
     });
 
     const sessionId = randomUUID();
+    let confirmExit: () => void = () => undefined;
+    const exited = new Promise<void>((resolve) => {
+      confirmExit = resolve;
+    });
     const record: ActivePtyRecord = {
       sessionId,
       taskId: options.taskId,
       principalId: options.principalId,
+      deviceId: options.deviceId,
       interactiveGrant: options.interactiveGrant,
       proc,
+      exited,
+      stopping: false,
       highWaterBytes,
       lowWaterBytes,
       state: 'open',
@@ -228,12 +288,15 @@ export class ScopedPtySessionManager {
     });
 
     proc.onExit((ev) => {
+      confirmExit();
+      clearTimeout(record.authorityTimer);
       record.state = 'closed';
       record.exitCode = ev.exitCode;
       record.paused = false;
     });
 
     this.sessions.set(sessionId, record);
+    if (options.verifyAuthority) this.watchAuthority(record, options.verifyAuthority);
 
     return {
       sessionId,
@@ -244,8 +307,8 @@ export class ScopedPtySessionManager {
     };
   }
 
-  writeInput(sessionId: string, principalId: string, data: string): void {
-    const record = this.getOwnedRecord(sessionId, principalId);
+  writeInput(sessionId: string, principalId: string, data: string, deviceId?: string): void {
+    const record = this.getOwnedRecord(sessionId, principalId, deviceId);
     if (record.interactiveGrant !== 'write') {
       throw new RunnerProblemError({
         type: 'urn:agentic:problem:pty-read-only',
@@ -256,7 +319,7 @@ export class ScopedPtySessionManager {
         retriable: false,
       });
     }
-    if (record.state !== 'open') {
+    if (record.state !== 'open' || record.stopping) {
       throw new RunnerProblemError({
         type: 'urn:agentic:problem:pty-closed',
         title: 'Terminal session is already closed or offline',
@@ -269,15 +332,16 @@ export class ScopedPtySessionManager {
     record.proc.write(data);
   }
 
-  readOutput(sessionId: string, principalId: string): ScopedPtyOutputSnapshot {
-    const record = this.getOwnedRecord(sessionId, principalId);
-    const sanitized = sanitizeToolOutput(record.rawBuffer);
+  readOutput(sessionId: string, principalId: string, deviceId?: string): ScopedPtyOutputSnapshot {
+    const record = this.getOwnedRecord(sessionId, principalId, deviceId);
+    const sanitized = sanitizeToolOutput(record.rawBuffer, 32 * 1024, 'end');
     return {
       sessionId: record.sessionId,
       state: record.state,
       exitCode: record.exitCode,
       output: sanitized.text,
-      truncated: sanitized.truncated || record.spilledBytes > 0,
+      truncated:
+        sanitized.truncated || record.totalBytesProduced > Buffer.byteLength(record.rawBuffer),
       unackedBytes: record.unackedBytes,
       paused: record.paused,
     };
@@ -293,6 +357,7 @@ export class ScopedPtySessionManager {
     sessionId: string,
     actor: string | Pick<DbActorContext, 'principalId'>,
     bytesConsumed: number,
+    deviceId?: string,
   ): ScopedPtyAckResult {
     const parsed = PtyAckRequestSchema.safeParse({ bytesConsumed });
     if (!parsed.success) {
@@ -307,14 +372,19 @@ export class ScopedPtySessionManager {
     }
 
     const principalId = typeof actor === 'string' ? actor : actor.principalId;
-    const record = this.getOwnedRecord(sessionId, principalId);
+    const record = this.getOwnedRecord(sessionId, principalId, deviceId);
     const consumed = parsed.data.bytesConsumed;
 
     record.unackedBytes = Math.max(0, record.unackedBytes - consumed);
     record.totalBytesAcked += consumed;
 
     let resumed = false;
-    if (record.paused && record.state === 'open' && record.unackedBytes <= record.lowWaterBytes) {
+    if (
+      record.paused &&
+      !record.stopping &&
+      record.state === 'open' &&
+      record.unackedBytes <= record.lowWaterBytes
+    ) {
       record.paused = false;
       resumed = true;
       try {
@@ -338,16 +408,13 @@ export class ScopedPtySessionManager {
     };
   }
 
-  cancelSession(sessionId: string, principalId: string): ScopedPtySessionInfo {
-    const record = this.getOwnedRecord(sessionId, principalId);
-    if (record.state === 'open') {
-      try {
-        record.proc.kill();
-      } catch {
-        // Already exited
-      }
-      record.state = 'closed';
-    }
+  async cancelSession(
+    sessionId: string,
+    principalId: string,
+    deviceId?: string,
+  ): Promise<ScopedPtySessionInfo> {
+    const record = this.getOwnedRecord(sessionId, principalId, deviceId);
+    await this.stopSession(record);
     return {
       sessionId: record.sessionId,
       taskId: record.taskId,
@@ -357,23 +424,61 @@ export class ScopedPtySessionManager {
     };
   }
 
-  closeAll(): void {
-    for (const record of this.sessions.values()) {
-      if (record.state === 'open') {
-        try {
-          record.proc.kill();
-        } catch {
-          // Ignore teardown errors
-        }
-        record.state = 'closed';
-      }
-    }
+  async closeAll(): Promise<void> {
+    this.closing = true;
+    await Promise.all([...this.sessions.values()].map((record) => this.stopSession(record)));
     this.sessions.clear();
   }
 
-  private getOwnedRecord(sessionId: string, principalId: string): ActivePtyRecord {
+  private watchAuthority(record: ActivePtyRecord, verifyAuthority: () => Promise<unknown>): void {
+    record.authorityTimer = setTimeout(async () => {
+      if (record.state !== 'open' || record.stopping) return;
+      try {
+        await withPtyDeadline(
+          verifyAuthority(),
+          PTY_AUTHORITY_TIMEOUT_MS,
+          'Terminal authority could not be confirmed.',
+        );
+        if (record.state === 'open' && !record.stopping)
+          this.watchAuthority(record, verifyAuthority);
+      } catch {
+        // Input remains fenced until native exit. Shutdown or a later cancel can retry a failed stop.
+        await this.stopSession(record).catch(() => undefined);
+      }
+    }, PTY_AUTHORITY_CHECK_MS);
+    record.authorityTimer.unref();
+  }
+
+  private async stopSession(record: ActivePtyRecord): Promise<void> {
+    clearTimeout(record.authorityTimer);
+    if (record.state !== 'open') return;
+    if (record.stopPromise) return record.stopPromise;
+    record.stopping = true;
+    try {
+      record.proc.kill();
+    } catch {
+      // Process exit may already be en route; verify it below in either case.
+    }
+    const stop = withPtyDeadline(
+      record.exited,
+      PTY_SHUTDOWN_TIMEOUT_MS,
+      'PTY shutdown could not be confirmed.',
+    );
+    record.stopPromise = stop;
+    try {
+      await stop;
+    } finally {
+      delete record.stopPromise;
+    }
+  }
+
+  private getOwnedRecord(
+    sessionId: string,
+    principalId: string,
+    deviceId?: string,
+  ): ActivePtyRecord {
     const record = this.sessions.get(sessionId);
-    if (!record || record.principalId !== principalId) {
+    if (!record || record.principalId !== principalId || record.deviceId !== deviceId) {
       throw new RunnerProblemError({
         type: 'urn:agentic:problem:pty-not-found',
         title: 'Authorized PTY session not found',

@@ -260,6 +260,64 @@ body {
   min-height: 36px;
 }
 
+.ew-task-draft {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: end;
+  padding: 12px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.ew-task-draft label,
+.ew-task-draft p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.ew-task-draft textarea {
+  font: inherit;
+  width: 100%;
+  resize: vertical;
+}
+
+.ew-execution {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.ew-execution p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ew-repository-project {
+  padding: 8px 16px;
+  background: var(--panel);
+}
+
+.ew-run-diff {
+  flex-basis: 100%;
+  max-width: 100%;
+  max-height: 280px;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 540px) {
+  .ew-task-draft {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .ew-layout-grid {
   display: grid;
   flex: 1;
@@ -304,6 +362,21 @@ body {
   background: var(--panel);
   color: var(--text);
   cursor: pointer;
+}
+
+.ew-office-desk {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ew-office-desk > .ew-role-card {
+  width: 100%;
+}
+
+.ew-approval-digest {
+  overflow-wrap: anywhere;
 }
 
 .ew-role-card:focus-visible,
@@ -377,5 +450,148 @@ body {
   * {
     animation-duration: 0.001ms;
     transition-duration: 0.001ms;
+  }
+}
+
+/* Engineering workspace */
+.ew-shell {
+  min-width: 0;
+}
+
+.ew-topbar,
+.ew-file-header,
+.ew-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ew-body {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.ew-sidebar {
+  width: clamp(168px, 23vw, 242px);
+  min-width: 150px;
+  max-width: min(340px, 30vw);
+  resize: horizontal;
+}
+
+.ew-main,
+.ew-editor-content {
+  min-width: 0;
+}
+
+.ew-editor-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ew-explorer-branch {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ew-explorer-branch .ew-explorer-branch {
+  margin-inline-start: 8px;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--border);
+}
+
+.ew-explorer-file,
+.ew-explorer summary,
+.ew-terminal-output summary {
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ew-explorer-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ew-explorer-name {
+  overflow-wrap: anywhere;
+}
+
+.ew-file-icon {
+  flex: 0 0 9px;
+  height: 12px;
+  border: 1px solid var(--muted);
+  border-radius: 2px;
+}
+
+.ew-explorer-file:hover,
+.ew-explorer summary:hover,
+.ew-terminal-output summary:hover {
+  background: #1d293a;
+}
+
+.ew-explorer-file[aria-current="true"] {
+  background: #19364a;
+  color: #c6edff;
+}
+
+.ew-explorer-file:focus-visible,
+.ew-explorer summary:focus-visible,
+.ew-terminal-output summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ew-terminal-dock {
+  flex: 0 0 auto;
+  height: min(36vh, 310px);
+  min-height: 150px;
+  max-height: 55vh;
+  overflow: auto;
+  resize: vertical;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.ew-terminal-panel .ew-panel,
+.ew-terminal-output {
+  padding: 8px 14px;
+}
+
+.ew-xterm {
+  padding: 8px 12px;
+  overflow-x: auto;
+  background: var(--bg);
+}
+
+.ew-terminal-output pre {
+  max-height: 160px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  .ew-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .ew-sidebar {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: 28vh;
+    resize: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
   }
 }

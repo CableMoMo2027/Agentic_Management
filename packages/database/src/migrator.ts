@@ -60,6 +60,14 @@ export function getLocalMigrationChain(root = repoRootFromModule()): readonly Mi
       scope: 'local',
       absolutePath: resolve(root, 'packages/database/src/migrations/006_p03_02_memory_rls.sql'),
     },
+    {
+      version: 'local-007-pi06-repository-binding',
+      scope: 'local',
+      absolutePath: resolve(
+        root,
+        'packages/database/src/migrations/007_pi06_repository_binding.sql',
+      ),
+    },
   ];
 }
 

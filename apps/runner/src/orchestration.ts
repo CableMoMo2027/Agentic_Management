@@ -242,7 +242,7 @@ export function computeResourceAdmission(snapshot: ResourceSnapshot): ResourceAd
  * Registers a logical role agent scoped strictly to a single project.
  */
 export async function registerProjectAgent(
-  db: EngDatabase,
+  db: EngDatabase | EngTransaction,
   actor: DbActorContext,
   input: {
     readonly projectId: string;
@@ -379,7 +379,7 @@ export async function registerTaskDependency(
  * Transitions `draft -> discovery` (`start_discovery`, `scope_authorized`) with CAS on `state_version`.
  */
 export async function startTaskDiscovery(
-  db: EngDatabase,
+  db: EngDatabase | EngTransaction,
   actor: DbActorContext,
   input: {
     readonly projectId: string;
@@ -431,7 +431,7 @@ export async function startTaskDiscovery(
  * Transitions `discovery -> planned` (`plan_accepted`, `requirements_acceptance_dag`) with CAS on `state_version`.
  */
 export async function acceptTaskPlan(
-  db: EngDatabase,
+  db: EngDatabase | EngTransaction,
   actor: DbActorContext,
   input: {
     readonly projectId: string;
@@ -497,7 +497,7 @@ export async function acceptTaskPlan(
  * Rejects `draft` or `discovery` tasks to prevent bypassing `start_discovery` and `plan_accepted`.
  */
 export async function enqueuePlannedTask(
-  db: EngDatabase,
+  db: EngDatabase | EngTransaction,
   actor: DbActorContext,
   input: {
     readonly projectId: string;
@@ -553,13 +553,14 @@ export async function enqueuePlannedTask(
  * - Uses CAS on `(state = 'queued', state_version, cancel_intent = false)` so competing workers cannot duplicate-start a task.
  */
 export async function scheduleReadyTasks(
-  db: EngDatabase,
+  db: EngDatabase | EngTransaction,
   actor: DbActorContext,
   input: {
     readonly projectId: string;
     readonly deviceId: string;
     readonly leaseEpoch: number;
     readonly resources: ResourceSnapshot;
+    readonly taskId?: string;
   },
 ): Promise<{
   readonly admittedTaskIds: readonly string[];
@@ -604,6 +605,7 @@ export async function scheduleReadyTasks(
     const waitingOnDependencies: string[] = [];
 
     for (const t of allTasks) {
+      if (input.taskId && t.id !== input.taskId) continue;
       if (t.state !== 'queued' || t.cancelIntent) continue;
       const deps = depsByTask.get(t.id) ?? [];
       const allDepsCompleted = deps.every((depId) => stateById.get(depId) === 'completed');
