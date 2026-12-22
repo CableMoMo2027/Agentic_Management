@@ -38,7 +38,7 @@ gh variable set OPENCODE_AUTOMATION_CLIENT_ID --repo CableMoMo2027/Agentic_Manag
 - `.github/actions/opencode-run/` — shared action (`action.yml`, `extract.py`, `watchdog.py`)
 - `.github/opencode/` — `app-token.sh`, `with-app-token.sh`, `post.py`, `install-skills.sh`, `config.json`, `skills/*.md`
 - `.github/workflows/opencode-*.yml` — `review`, `ask`, `audit`, `triage`, `dispatch`
-- `.claude/hooks/t4-opencode-gate` + `.claude/settings.json` + `.claude/t4.json` (`requireOpenCodeReview: false` until proven)
+- `.claude/hooks/t4-opencode-gate` + `.claude/settings.json` + `.claude/t4.json` (`requireOpenCodeReview: false` until proven). The hook is ahead of the xeno-skills bootstrap copy (xenodeve/xeno-skills#441): do not let a re-bootstrap overwrite it until that port lands. Tests: `python3 -m unittest discover -s tests/hooks -p "test_*.py"`.
 
 ## 4. Branch ruleset (`T4 main gate`, admin)
 
@@ -126,7 +126,7 @@ gh variable set OPENCODE_AUTOMATION_CLIENT_ID --repo CableMoMo2027/Agentic_Manag
 - `.github/actions/opencode-run/` — action ร่วม (`action.yml`, `extract.py`, `watchdog.py`)
 - `.github/opencode/` — `app-token.sh`, `with-app-token.sh`, `post.py`, `install-skills.sh`, `config.json`, `skills/*.md`
 - `.github/workflows/opencode-*.yml` — `review`, `ask`, `audit`, `triage`, `dispatch`
-- `.claude/hooks/t4-opencode-gate` + `.claude/settings.json` + `.claude/t4.json` (`requireOpenCodeReview: false` จนกว่าจะพิสูจน์บน PR แรกแล้ว)
+- `.claude/hooks/t4-opencode-gate` + `.claude/settings.json` + `.claude/t4.json` (`requireOpenCodeReview: false` จนกว่าจะพิสูจน์บน PR แรกแล้ว) hook ตัวนี้ใหม่กว่าสำเนาใน bootstrap ของ xeno-skills (xenodeve/xeno-skills#441) อย่าให้การ bootstrap ซ้ำเขียนทับจนกว่างาน port นั้นจะเสร็จ เทสต์: `python3 -m unittest discover -s tests/hooks -p "test_*.py"`
 
 ## 4. Branch ruleset (`T4 main gate`, admin)
 

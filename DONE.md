@@ -7,6 +7,17 @@
 
 ---
 
+## Sync `t4-opencode-gate` with Slow-Inc/Kyron (2026-12-22, #7, branch `fix/7-opencode-gate-severity`)
+
+**Goal:** The local merge hook refused PRs over minor OpenCode threads although the target repo's own gate was green.
+
+**Shipped:**
+- `.claude/hooks/t4-opencode-gate` — copied from Kyron `main` (`09c04d1`): only blocker/major threads block, every thread page is read, trust by repo permission, optional gate owners. `.claude/t4.json` is unchanged.
+- `tests/hooks/test_opencode_gate.py` — 48 tests against a fake `gh`, run by the `guards` job in `t4-verify.yml`.
+- `docs/agents/{workflow,opencode-setup}.md` — the new rule (EN + TH) and a warning that a re-bootstrap would overwrite the hook until xenodeve/xeno-skills#441 lands.
+
+---
+
 ## Bootstrap T4 operating layer and OpenCode reviewer (2026-12-08, /t4-project-bootstrap, branch `chore/1-t4-bootstrap-opencode`)
 
 **Goal:** Install the T4 team's Active-tier operating layer (durable memory, hooks, git guards, CI verify, tracker docs/labels) and the OpenCode read-only reviewer bundle from `xenodeve/xeno-skills` (`feat/440-bootstrap-opencode`).
