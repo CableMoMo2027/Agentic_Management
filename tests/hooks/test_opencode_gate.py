@@ -393,6 +393,34 @@ class GateSeverityTest(GateBase):
         self.assertNotIn("collaborators/", self.calls())
 
 
+class GateVerdictTest(GateBase):
+    """The latest review at the head decides, whatever the threads say."""
+
+    def review(self, verdict, commit=HEAD):
+        return {"id": BOT_REVIEW_ID, "user": {"login": "opencode-agent[bot]", "type": "Bot"},
+                "commit_id": commit, "state": "COMMENTED", "body": f"OpenCode review\n\n{verdict}"}
+
+    def assert_blocks(self, reviews):
+        self.write("reviews.json", reviews)
+        self.write("threads1.json", page([], has_next=False))
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+
+    def test_blocker_only_verdict_blocks(self):
+        self.assert_blocks([self.review("Verdict: 1 blocker, 0 major")])
+
+    def test_review_without_a_verdict_blocks(self):
+        self.assert_blocks([self.review("No verdict line")])
+
+    def test_review_of_an_old_head_blocks(self):
+        self.assert_blocks([self.review("Verdict: 0 blocker, 0 major", commit="2" * 40)])
+
+    def test_failed_reviews_call_blocks(self):
+        (self.fix / "threads1.json").write_text(json.dumps(page([], has_next=False)), encoding="utf-8")
+        (self.fix / "reviews.json").unlink()
+        self.assertEqual(self.run_gate().returncode, 1)
+
+
 class GateOwnerTest(GateBase):
     """#91: a PR that changes the gate itself needs a gate owner (t4.json "gateOwners")."""
 

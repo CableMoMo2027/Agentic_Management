@@ -13,7 +13,7 @@
 
 **Shipped:**
 - `.claude/hooks/t4-opencode-gate` — copied from Kyron `main` (`09c04d1`): only blocker/major threads block, every thread page is read, trust by repo permission, optional gate owners. `.claude/t4.json` is unchanged.
-- `tests/hooks/test_opencode_gate.py` — 48 tests against a fake `gh`, run by the `guards` job in `t4-verify.yml`.
+- `tests/hooks/test_opencode_gate.py` — 52 tests against a fake `gh`, run by the `guards` job in `t4-verify.yml`.
 - `docs/agents/{workflow,opencode-setup}.md` — the new rule (EN + TH) and a warning that a re-bootstrap would overwrite the hook until xenodeve/xeno-skills#441 lands.
 
 ---

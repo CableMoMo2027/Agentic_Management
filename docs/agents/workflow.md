@@ -86,6 +86,8 @@ Run it as the **only command in the tool call**, with plain `gh` (no wrappers, n
 
 The hook judges the PR named in the command, also in another repo. When that repo's default branch has the gate on, its `.claude/t4.json` wins. If that file sets `gateOwners` and `gateOwnerPaths`, a PR that changes a listed file also needs a comment from a gate owner whose first line is `<!-- t4:gate-owner-approval head=<40-char sha> -->`. This repo sets neither key.
 
+Limit: the other repo's settings are read only for a plain `gh pr merge <n> --repo <owner/repo>`. While the gate is off here, other forms (`bash -c`, `gh api .../merge`, the GitHub MCP tool) are not judged; the other repo's required checks are the real guard.
+
 ### The review → fix loop
 
 1. **Push** and wait: `gh pr checks <n> --watch`.
@@ -182,6 +184,8 @@ gh pr merge <number|PR URL> --squash --match-head-commit <head sha>
 ต้องรันเป็น **คำสั่งเดียวใน tool call** ด้วย `gh` เปล่าๆ (ห้ามห่อด้วย wrapper, ห้าม `--auto`, ห้าม `--admin`)
 
 hook ตัดสิน PR ที่ระบุในคำสั่ง แม้จะอยู่ใน repo อื่น ถ้า default branch ของ repo นั้นเปิด gate ไว้ `.claude/t4.json` ของ repo นั้นมีผลเหนือกว่า ถ้าไฟล์นั้นตั้ง `gateOwners` และ `gateOwnerPaths` ไว้ PR ที่แก้ไฟล์ในรายการต้องมี comment จาก gate owner ที่บรรทัดแรกคือ `<!-- t4:gate-owner-approval head=<40-char sha> -->` ด้วย repo นี้ไม่ได้ตั้งทั้งสอง key
+
+ข้อจำกัด: hook อ่านค่าของ repo อื่นเฉพาะเมื่อใช้คำสั่งแบบธรรมดา `gh pr merge <n> --repo <owner/repo>` ระหว่างที่ gate ของ repo นี้ปิดอยู่ คำสั่งรูปแบบอื่น (`bash -c`, `gh api .../merge`, GitHub MCP tool) จะไม่ถูกตัดสิน ตัวกันจริงคือ required check ของ repo ปลายทาง
 
 ### Loop review → แก้
 

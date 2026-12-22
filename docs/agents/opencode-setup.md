@@ -59,7 +59,7 @@ gh api --method POST repos/CableMoMo2027/Agentic_Management/rulesets --input - <
         "required_approving_review_count": 0,
         "dismiss_stale_reviews_on_push": true,
         "require_last_push_approval": false,
-        "required_review_thread_resolution": true,
+        "required_review_thread_resolution": false,
         "allowed_merge_methods": ["squash"]
       } },
     { "type": "required_status_checks",
