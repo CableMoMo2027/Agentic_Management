@@ -72,7 +72,7 @@ Applies when `"requireOpenCodeReview": true` in `.claude/t4.json` (or on `main`,
 
 | Case | Review | Record the gate checks |
 |---|---|---|
-| Every PR | OpenCode (`opencode-agent[bot]`) | Latest review at head SHA ends with `Verdict: 0 blocker, 0 major`. Every bot thread is resolved and either answered or outdated. |
+| Every PR | OpenCode (`opencode-agent[bot]`) | Latest review at head SHA ends with `Verdict: 0 blocker, 0 major`. Every thread the bot opened with `[blocker]` or `[major]`, in any round, is resolved and either answered (by an account with write access or the PR author) or outdated. Other threads (`[minor]`, `[nit]`, untagged) are advisory. |
 | Changed file matches `riskPaths` | OpenCode **plus** one independent subagent review | PR comment starting with `<!-- t4:independent-review head=<40-char sha> -->` followed by findings and resolutions. |
 | OpenCode is down for an infra reason | Fallback self-review with subagents (`code-review`, `scrutinize`, `simplify`, plus `security-review` if relevant) | PR comments starting with `<!-- t4:opencode-fallback head=<40-char sha> reason="<cause>" -->` **and** `<!-- t4:independent-review head=<40-char sha> -->`, plus a completed `review` check run at head. |
 
@@ -84,11 +84,15 @@ gh pr merge <number|PR URL> --squash --match-head-commit <head sha>
 
 Run it as the **only command in the tool call**, with plain `gh` (no wrappers, no `--auto`, no `--admin`).
 
+The hook judges the PR named in the command, also in another repo. When that repo's default branch has the gate on, its `.claude/t4.json` wins. If that file sets `gateOwners` and `gateOwnerPaths`, a PR that changes a listed file also needs a comment from a gate owner whose first line is `<!-- t4:gate-owner-approval head=<40-char sha> -->`. This repo sets neither key.
+
+Limit: the other repo's settings are read only for a plain `gh pr merge <n> --repo <owner/repo>`. While the gate is off here, other forms (`bash -c`, `gh api .../merge`, the GitHub MCP tool) are not judged; the other repo's required checks are the real guard.
+
 ### The review → fix loop
 
 1. **Push** and wait: `gh pr checks <n> --watch`.
 2. **Read latest review at head:** `gh api repos/CableMoMo2027/Agentic_Management/pulls/<n>/reviews` (author `opencode-agent[bot]`, `commit_id` = head SHA).
-3. **Handle every finding**, reply on threads, and resolve them.
+3. **Handle every blocker and major finding**, reply on its thread, and resolve it. Minor and nit findings do not block: fix them if cheap, or leave them.
 4. **If you pushed a fix**, repeat from step 1 until `Verdict: 0 blocker, 0 major` at head.
 5. **Round cap:** `opencodeMaxRounds` (default `5`). Above the cap, or if the same finding repeats a third time, stop and ask the owner.
 <!-- lang:end -->
@@ -167,7 +171,7 @@ OpenCode เป็น **reviewer และผู้ช่วย** จาก mode
 
 | กรณี | Review | หลักฐานที่ gate ตรวจ |
 |---|---|---|
-| ทุก PR | OpenCode (`opencode-agent[bot]`) | review ล่าสุดที่ head SHA จบด้วย `Verdict: 0 blocker, 0 major` และทุก thread ที่ bot เปิดถูก resolve พร้อมคำตอบหรือเป็น outdated |
+| ทุก PR | OpenCode (`opencode-agent[bot]`) | review ล่าสุดที่ head SHA จบด้วย `Verdict: 0 blocker, 0 major` และทุก thread ที่ bot เปิดด้วย `[blocker]` หรือ `[major]` ในรอบใดก็ตาม ถูก resolve และมีคำตอบ (จากบัญชีที่มีสิทธิ์ write หรือผู้เขียน PR) หรือเป็น outdated ส่วน thread อื่น (`[minor]`, `[nit]`, ไม่มี tag) เป็นคำแนะนำ ไม่ขวาง merge |
 | ไฟล์ที่เปลี่ยนตรงกับ `riskPaths` | OpenCode **บวก** independent subagent review อีกหนึ่งครั้ง | comment บน PR ที่บรรทัดแรกคือ `<!-- t4:independent-review head=<40-char sha> -->` ตามด้วยรายการสิ่งที่พบและวิธีแก้ |
 | OpenCode ล่มด้วยเหตุ infra | Fallback review ด้วย subagent (`code-review`, `scrutinize`, `simplify` และ `security-review` เมื่อเกี่ยวข้อง) | comment บน PR สองอันขึ้นต้นด้วย `<!-- t4:opencode-fallback head=<40-char sha> reason="<cause>" -->` **และ** `<!-- t4:independent-review head=<40-char sha> -->` บวก check run `review` ที่ head ซึ่งจบแล้ว |
 
@@ -179,11 +183,15 @@ gh pr merge <number|PR URL> --squash --match-head-commit <head sha>
 
 ต้องรันเป็น **คำสั่งเดียวใน tool call** ด้วย `gh` เปล่าๆ (ห้ามห่อด้วย wrapper, ห้าม `--auto`, ห้าม `--admin`)
 
+hook ตัดสิน PR ที่ระบุในคำสั่ง แม้จะอยู่ใน repo อื่น ถ้า default branch ของ repo นั้นเปิด gate ไว้ `.claude/t4.json` ของ repo นั้นมีผลเหนือกว่า ถ้าไฟล์นั้นตั้ง `gateOwners` และ `gateOwnerPaths` ไว้ PR ที่แก้ไฟล์ในรายการต้องมี comment จาก gate owner ที่บรรทัดแรกคือ `<!-- t4:gate-owner-approval head=<40-char sha> -->` ด้วย repo นี้ไม่ได้ตั้งทั้งสอง key
+
+ข้อจำกัด: hook อ่านค่าของ repo อื่นเฉพาะเมื่อใช้คำสั่งแบบธรรมดา `gh pr merge <n> --repo <owner/repo>` ระหว่างที่ gate ของ repo นี้ปิดอยู่ คำสั่งรูปแบบอื่น (`bash -c`, `gh api .../merge`, GitHub MCP tool) จะไม่ถูกตัดสิน ตัวกันจริงคือ required check ของ repo ปลายทาง
+
 ### Loop review → แก้
 
 1. **Push** แล้วรอด้วย `gh pr checks <n> --watch`
 2. **อ่าน review ล่าสุดที่ head:** `gh api repos/CableMoMo2027/Agentic_Management/pulls/<n>/reviews` (ผู้เขียน `opencode-agent[bot]`, `commit_id` = head SHA)
-3. **จัดการทุกข้อ** ตอบใน thread แล้ว resolve ให้ครบ
+3. **จัดการทุกข้อที่เป็น blocker และ major** ตอบใน thread แล้ว resolve ส่วน minor และ nit ไม่ขวาง merge: แก้ถ้าแก้ได้ง่าย หรือปล่อยไว้
 4. **ถ้า push โค้ดแก้เพิ่ม** วนกลับไปขั้นที่ 1 จนได้ `Verdict: 0 blocker, 0 major` ที่ head
 5. **เพดานรอบ:** `opencodeMaxRounds` (ค่าเริ่มต้น `5`) ถ้าเกินเพดานหรือเจอข้อเดิมซ้ำรอบที่ 3 ให้หยุดแล้วถาม owner
 <!-- lang:end -->

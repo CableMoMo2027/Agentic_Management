@@ -22,6 +22,8 @@ jobs:
           fetch-depth: 0
       - name: Check working tree budget and build artifacts
         run: sh .githooks/check-tree-budget
+      - name: Test the OpenCode merge gate hook
+        run: python3 -m unittest discover -s tests/hooks -p "test_*.py"
       - name: Check T4-Gates trailer on PR
         if: github.event_name == 'pull_request'
         run: sh .githooks/check-gate-ledger
